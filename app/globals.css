@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+:root {
+  --surface: #F8F9FA;
+  --surface-card: #FFFFFF;
+  --surface-muted: #F0F1F2;
+  --navy-900: #0B1E3E;
+  --navy-800: #132B54;
+  --gold-500: #B89B67;
+  --gold-400: #D4BA8A;
+  --border-subtle: #E5E7EB;
+  --text-primary: #0B1E3E;
+  --text-secondary: #44474E;
+}
+
+@theme inline {
+  /* Brand Palette */
+  --color-navy-900: #0B1E3E;
+  --color-navy-800: #132B54;
+  --color-navy-700: #1F3051;
+  --color-gold-500: #B89B67;
+  --color-gold-400: #D4BA8A;
+  --color-gold-600: #9C804E;
+  --color-gold-100: #FFEFD7;
+
+  /* Semantic Surface & Border Tokens */
+  --color-surface: #F8F9FA;
+  --color-surface-card: #FFFFFF;
+  --color-surface-muted: #F0F1F2;
+  --color-border-subtle: #E5E7EB;
+  --color-deep-navy: #0B1E3E;
+  --color-champagne-gold: #B89B67;
+  --color-crisp-off-white: #F8F9FA;
+  --color-pure-white: #FFFFFF;
+
+  /* Typography */
+  --font-sans: var(--font-cairo), "Cairo", system-ui, sans-serif;
+  --font-cairo: var(--font-cairo), "Cairo", system-ui, sans-serif;
+  --font-latin: var(--font-montserrat), "Montserrat", system-ui, sans-serif;
+  --font-montserrat: var(--font-montserrat), "Montserrat", system-ui, sans-serif;
+
+  /* Shadows */
+  --shadow-luxury-card: 0 12px 36px -10px rgba(11, 30, 62, 0.08);
+  --shadow-luxury-elevated: 0 20px 50px -14px rgba(11, 30, 62, 0.16);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-cairo), "Cairo", system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Refined Executive Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F0F1F2;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #B89B67;
+  border-radius: 9999px;
+  border: 2px solid #F0F1F2;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #0B1E3E;
+}
+
+/* Firefox Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #B89B67 #F0F1F2;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  animation: marquee-scroll 30s linear infinite;
+  will-change: transform;
+}
+
+.marquee-group:hover .animate-marquee,
+.marquee-group:focus-within .animate-marquee {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}

@@ -1,0 +1,278 @@
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  Cog,
+  Fuel,
+  Gauge,
+  Info,
+  MessageCircle,
+  ShieldCheck,
+  Zap,
+} from "lucide-react";
+import { LUXURY_EASE } from "@/components/common/Motion";
+import { getCarInquiryWhatsAppUrl } from "@/lib/whatsapp";
+import { CAR_CATEGORY_LABELS, type Car } from "@/types/car";
+
+interface CarCardProps {
+  car: Car;
+  onOpenDetails?: (
+    car: Car,
+    initialTrimIdx: number,
+    initialColorIdx: number
+  ) => void;
+}
+
+export function CarCard({ car, onOpenDetails }: CarCardProps) {
+  const [selectedColorIdx, setSelectedColorIdx] = useState(0);
+  const [selectedTrimIdx, setSelectedTrimIdx] = useState(0);
+  const prefersReducedMotion = useReducedMotion();
+
+  const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
+  const selectedTrim = car.trims[selectedTrimIdx] ?? car.trims[0];
+  const displayPrice = selectedTrim?.price ?? car.startingPrice;
+
+  const whatsappUrl = getCarInquiryWhatsAppUrl({
+    brand: car.brand,
+    model: car.model,
+    year: car.year,
+    trim: selectedTrim?.name,
+    color: selectedColor?.name,
+    price: displayPrice,
+    currency: car.currency,
+  });
+
+  return (
+    <article className="group h-full bg-surface-card rounded-2xl border border-border-subtle shadow-[0_12px_36px_-10px_rgba(11,30,62,0.08)] hover:border-gold-500 hover:shadow-[0_22px_50px_-14px_rgba(184,155,103,0.28)] transition-all duration-300 flex flex-col justify-between overflow-hidden">
+      <div>
+        {/* Top Badge & Warranty Row */}
+        <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-100 text-navy-900 border border-gold-500/45 text-xs font-bold">
+            <span className="w-1.5 h-1.5 rounded-full bg-gold-500" />
+            <span>جديد 2026 - أصفار</span>
+          </span>
+
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#44474E]">
+            <ShieldCheck
+              className="w-4 h-4 text-gold-500 shrink-0"
+              aria-hidden="true"
+            />
+            <span className="truncate max-w-[165px]">{car.warranty}</span>
+          </span>
+        </div>
+
+        {/* Real Vehicle Photo Showcase */}
+        <div className="px-5 pb-4">
+          <div className="relative h-52 w-full rounded-xl overflow-hidden bg-navy-900 border border-border-subtle/50">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={selectedColor?.image ?? car.id}
+                initial={prefersReducedMotion ? undefined : { opacity: 0.72 }}
+                animate={prefersReducedMotion ? undefined : { opacity: 1 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0.72 }}
+                transition={{ duration: 0.25, ease: LUXURY_EASE }}
+                className="relative w-full h-full"
+              >
+                <Image
+                  src={selectedColor?.image ?? "/images/cars/jetour-t2.jpg"}
+                  alt={`${car.modelAr} - ${selectedColor?.name ?? ""}`}
+                  fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                  className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                />
+              </motion.div>
+            </AnimatePresence>
+
+            {/* Subtle dark bottom gradient for badge contrast */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-navy-900/70 to-transparent"
+            />
+
+            <div className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-navy-900/85 backdrop-blur-sm border border-gold-500/35 text-[11px] font-semibold text-white">
+              <span
+                className="w-2.5 h-2.5 rounded-full border border-white/60 shrink-0"
+                style={{ backgroundColor: selectedColor?.hex }}
+                aria-hidden="true"
+              />
+              <span>{selectedColor?.name}</span>
+            </div>
+
+            <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-navy-900/85 backdrop-blur-sm text-[11px] font-bold text-gold-400 border border-gold-500/35">
+              {car.badge}
+            </span>
+          </div>
+        </div>
+
+        {/* Model Info, Specs Strip & Interactive Trims + Colors */}
+        <div className="px-5 flex flex-col gap-3">
+          <header>
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-latin text-xs font-bold uppercase tracking-wider text-gold-600">
+                {car.brandEn} {car.model}
+              </p>
+              <span className="text-[11px] font-semibold text-[#44474E]">
+                {CAR_CATEGORY_LABELS[car.category]}
+              </span>
+            </div>
+            <h3 className="text-lg font-extrabold text-navy-900 mt-1">
+              {car.modelAr}
+            </h3>
+          </header>
+
+          {/* Compact Technical Specs Strip */}
+          <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-surface border border-border-subtle/80 text-[11px]">
+            <div className="flex items-center gap-1.5 text-navy-900">
+              <Gauge
+                className="w-3.5 h-3.5 text-gold-600 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="font-latin font-semibold truncate">
+                {car.specs.engine}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 text-navy-900">
+              <Zap
+                className="w-3.5 h-3.5 text-gold-600 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="font-semibold truncate">
+                {car.specs.horsepower}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 text-[#44474E]">
+              <Cog
+                className="w-3.5 h-3.5 text-gold-600 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="truncate">{car.specs.transmission}</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-[#44474E]">
+              <Fuel
+                className="w-3.5 h-3.5 text-gold-600 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="truncate">{car.specs.fuel}</span>
+            </div>
+          </div>
+
+          {/* Interactive Trim Selector Pills */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#44474E] shrink-0">
+              الفئة:
+            </span>
+            <div
+              className="flex items-center gap-1.5 flex-wrap justify-end"
+              role="group"
+              aria-label={`فئات ${car.modelAr}`}
+            >
+              {car.trims.map((trim, idx) => {
+                const isSelected = idx === selectedTrimIdx;
+                return (
+                  <button
+                    key={trim.name}
+                    type="button"
+                    onClick={() => setSelectedTrimIdx(idx)}
+                    aria-pressed={isSelected}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-navy-900 text-gold-400 border border-gold-500/60"
+                        : "bg-surface text-[#44474E] border border-border-subtle hover:border-gold-500/60"
+                    }`}
+                  >
+                    {trim.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Exterior Color Swatches */}
+          <div className="py-2.5 border-y border-border-subtle/80 flex items-center justify-between gap-3">
+            <div className="flex flex-col">
+              <span className="text-xs font-semibold text-[#44474E]">
+                الألوان المتوفرة:
+              </span>
+              <span className="text-xs font-bold text-navy-900 mt-0.5">
+                اللون المختار: {selectedColor?.name}
+              </span>
+            </div>
+
+            <div
+              className="flex items-center gap-2.5 shrink-0"
+              role="group"
+              aria-label={`ألوان ${car.modelAr}`}
+            >
+              {car.colors.map((color, idx) => {
+                const isActive = idx === selectedColorIdx;
+                return (
+                  <button
+                    key={color.name}
+                    type="button"
+                    onClick={() => setSelectedColorIdx(idx)}
+                    aria-label={color.name}
+                    aria-pressed={isActive}
+                    title={color.name}
+                    style={{ backgroundColor: color.hex }}
+                    className={`w-5 h-5 rounded-full border border-navy-900/20 transition-transform duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 ${
+                      isActive
+                        ? "ring-2 ring-gold-500 ring-offset-2 scale-110"
+                        : "hover:scale-110 opacity-85 hover:opacity-100"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer Price & Dual Action Buttons */}
+      <footer className="p-5 pt-4 flex flex-col gap-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-xs font-semibold text-[#44474E]">
+            سعر فئة ({selectedTrim?.name})
+          </span>
+          <p className="font-latin text-2xl font-bold text-navy-900 tabular-nums">
+            {displayPrice.toLocaleString("en-US")}{" "}
+            <span className="font-sans text-sm font-bold text-navy-900">
+              {car.currency}
+            </span>
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {onOpenDetails && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenDetails(car, selectedTrimIdx, selectedColorIdx)
+              }
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-surface text-navy-900 border border-border-subtle hover:border-gold-500 hover:bg-gold-100/40 font-bold text-xs sm:text-sm transition-colors duration-200 cursor-pointer"
+            >
+              <Info className="w-4 h-4 text-gold-600 shrink-0" aria-hidden="true" />
+              <span>التفاصيل والفئات</span>
+            </button>
+          )}
+
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${
+              onOpenDetails ? "" : "col-span-2"
+            } inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-navy-900 text-white border border-gold-500/65 hover:bg-navy-800 hover:border-gold-400 font-bold text-xs sm:text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500`}
+          >
+            <MessageCircle
+              className="w-4 h-4 text-gold-400 shrink-0"
+              aria-hidden="true"
+            />
+            <span>اطلب عرض سعر</span>
+          </a>
+        </div>
+      </footer>
+    </article>
+  );
+}
