@@ -142,6 +142,10 @@ export function CarsManagementView({
   const [editingCarId, setEditingCarId] = useState<string | null>(null);
   const [isCustomBrand, setIsCustomBrand] = useState(false);
   const [isUploadingImages, setIsUploadingImages] = useState(false);
+  const [uploadFeedback, setUploadFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [brandFilter, setBrandFilter] = useState("الكل");
   const [visibilityFilter, setVisibilityFilter] = useState<
@@ -151,6 +155,7 @@ export function CarsManagementView({
 
   const formRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
+  const imageUploadInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (formFocusTrigger > 0) {
@@ -187,63 +192,62 @@ export function CarsManagementView({
     if (files.length === 0) return;
 
     setIsUploadingImages(true);
+    setUploadFeedback(null);
+
+    let successCount = 0;
+    let totalKb = 0;
+    let lastError = "";
+
     try {
-      const results = await Promise.allSettled(
-        files.map((file) =>
-          convertImageFileToWebp(file, {
-            maxWidth: 1000,
-            quality: 0.82,
-          }).then((conv) => ({
+      for (const file of files) {
+        try {
+          const conv = await convertImageFileToWebp(file, {
+            maxWidth: 960,
+            quality: 0.8,
+          });
+          const item: CarGalleryImage = {
             url: conv.dataUrl,
-            sizeKb: conv.sizeKb,
             label:
               file.name.replace(/\.[^/.]+$/, "").trim() || "صورة السيارة",
-          }))
-        )
-      );
-
-      const uploaded: CarGalleryImage[] = [];
-      let totalKb = 0;
-      let failedCount = 0;
-
-      for (const res of results) {
-        if (res.status === "fulfilled") {
-          uploaded.push({
-            url: res.value.url,
-            label: res.value.label,
             type: "خارجية",
+          };
+          successCount += 1;
+          totalKb += conv.sizeKb;
+
+          setForm((prev) => {
+            const exists = prev.gallery.some((g) => g.url === item.url);
+            const nextGallery = exists ? prev.gallery : [...prev.gallery, item];
+            const shouldAutoPrimary =
+              prev.gallery.length === 0 &&
+              (prev.image === EMPTY_FORM.image ||
+                !prev.image.startsWith("data:"));
+
+            return {
+              ...prev,
+              image: shouldAutoPrimary ? item.url : prev.image,
+              gallery: nextGallery,
+            };
           });
-          totalKb += res.value.sizeKb;
-        } else {
-          failedCount += 1;
+        } catch (err) {
+          lastError =
+            err instanceof Error
+              ? err.message
+              : "تعذر قراءة أو تحويل أحد الملفات.";
         }
       }
 
-      if (uploaded.length === 0) {
-        onNotify("تعذر قراءة أو تحويل الصور المحددة؛ يرجى اختيار صور صالحة.");
+      if (successCount === 0) {
+        const msg = lastError || "تعذر قراءة أو تحويل الصور المحددة.";
+        setUploadFeedback({ type: "error", text: msg });
+        onNotify(msg);
         return;
       }
 
-      setForm((prev) => {
-        const existingUrls = new Set(prev.gallery.map((g) => g.url));
-        const nextItems = uploaded.filter((u) => !existingUrls.has(u.url));
-        const nextGallery = [...prev.gallery, ...nextItems];
-        const shouldAutoPrimary =
-          prev.gallery.length === 0 &&
-          (prev.image === EMPTY_FORM.image || !prev.image.startsWith("data:"));
-
-        return {
-          ...prev,
-          image: shouldAutoPrimary ? uploaded[0].url : prev.image,
-          gallery: nextGallery,
-        };
-      });
-
-      onNotify(
-        failedCount > 0
-          ? `تم رفع ${uploaded.length} صورة (${totalKb} KB) وتعذر قراءة ${failedCount} ملف.`
-          : `تم رفع وتحويل ${uploaded.length} صورة بنجاح (${totalKb} KB). يمكنك اختيار الصورة الأساسية أدناه.`
-      );
+      const msg = lastError
+        ? `تم رفع ${successCount} صورة (${totalKb} KB). تنبيه: ${lastError}`
+        : `تم رفع ${successCount} صورة بنجاح (${totalKb} KB). اضغط النجمة لاختيار الصورة الأساسية.`;
+      setUploadFeedback({ type: "success", text: msg });
+      onNotify(msg);
     } finally {
       setIsUploadingImages(false);
     }
@@ -372,6 +376,7 @@ export function CarsManagementView({
   const resetForm = () => {
     setEditingCarId(null);
     setIsCustomBrand(false);
+    setUploadFeedback(null);
     setForm(EMPTY_FORM);
     setMatrixRows(createDefaultMatrixRows());
   };
@@ -1161,24 +1166,38 @@ export function CarsManagementView({
                       placeholder="/images/cars/..."
                       className="flex-1 rounded-lg bg-white border border-border-subtle font-latin text-[11px] py-1.5 px-2.5 focus:outline-none focus:border-gold-500"
                     />
-                    <label
-                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-navy-900 text-gold-400 text-[11px] font-bold cursor-pointer hover:bg-navy-800 shrink-0 ${
-                        isUploadingImages ? "opacity-60 pointer-events-none" : ""
-                      }`}
+                    <button
+                      type="button"
+                      disabled={isUploadingImages}
+                      onClick={() => imageUploadInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-navy-900 text-gold-400 text-[11px] font-bold cursor-pointer hover:bg-navy-800 shrink-0 disabled:opacity-60"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>
                         {isUploadingImages ? "جاري الرفع..." : "رفع صور"}
                       </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        onChange={(e) => void handleUploadImages(e)}
-                        className="sr-only"
-                      />
-                    </label>
+                    </button>
+                    <input
+                      ref={imageUploadInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={(e) => void handleUploadImages(e)}
+                      className="hidden"
+                    />
                   </div>
+
+                  {uploadFeedback && (
+                    <p
+                      className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg border ${
+                        uploadFeedback.type === "error"
+                          ? "bg-rose-50 text-rose-700 border-rose-200"
+                          : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                      }`}
+                    >
+                      {uploadFeedback.text}
+                    </p>
+                  )}
                 </div>
               </div>
 

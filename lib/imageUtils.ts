@@ -4,8 +4,9 @@ export interface WebpConversionResult {
   format: "webp" | "jpeg";
 }
 
-const MAX_IMAGE_UPLOAD_BYTES = 15 * 1024 * 1024;
+const MAX_IMAGE_UPLOAD_BYTES = 20 * 1024 * 1024;
 const SAFE_RASTER_EXT_RE = /\.(png|jpe?g|webp|avif|gif|bmp|jfif)$/i;
+const HEIC_RE = /\.(heic|heif)$/i;
 
 /**
  * Converts any browser-readable image file (PNG, JPG, JPEG, GIF, AVIF, WEBP, etc.)
@@ -15,11 +16,22 @@ export function convertImageFileToWebp(
   file: File,
   options: { maxWidth?: number; quality?: number } = {}
 ): Promise<WebpConversionResult> {
-  const isSvg =
-    file.type === "image/svg+xml" || /\.svg$/i.test(file.name ?? "");
+  const fileName = file.name ?? "";
+  const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(fileName);
+  const isHeic =
+    file.type === "image/heic" ||
+    file.type === "image/heif" ||
+    HEIC_RE.test(fileName);
+
+  if (isHeic) {
+    return Promise.reject(
+      new Error("صيغة HEIC غير مدعومة في المتصفح؛ يرجى اختيار JPG أو PNG.")
+    );
+  }
+
   const isAllowedType = file.type
     ? file.type.startsWith("image/") && !isSvg
-    : SAFE_RASTER_EXT_RE.test(file.name ?? "");
+    : SAFE_RASTER_EXT_RE.test(fileName);
 
   if (!isAllowedType || isSvg) {
     return Promise.reject(
@@ -29,7 +41,7 @@ export function convertImageFileToWebp(
 
   if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
     return Promise.reject(
-      new Error("حجم الصورة يتجاوز الحد المسموح به (15 ميجابايت).")
+      new Error("حجم الصورة يتجاوز الحد المسموح به (20 ميجابايت).")
     );
   }
 
