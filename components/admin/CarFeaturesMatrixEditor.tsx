@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import {
+  Check,
+  Pencil,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { ComparisonCellValue } from "@/types/car";
 
 export interface MatrixFeatureRow {
@@ -11,7 +19,21 @@ export interface MatrixFeatureRow {
   values: [ComparisonCellValue, ComparisonCellValue, ComparisonCellValue];
 }
 
+export const CORE_SAFETY_AND_STANDARD_ROWS: Omit<MatrixFeatureRow, "id">[] = [
+  { label: "نظام مانع انغلاق المكابح ABS + EBD", values: [true, true, true] },
+  {
+    label: "نظام الثبات الإلكتروني ESP ومساعد المرتفعات",
+    values: [true, true, true],
+  },
+  { label: "وسائد هوائية متعددة للسلامة", values: [true, true, true] },
+  { label: "نظام مراقبة ضغط الإطارات TPMS", values: [true, true, true] },
+  { label: "مثبت سرعة وتحكم من المقود", values: [true, true, true] },
+  { label: "تكييف أوتوماتيكي مع فتحات خلفية", values: [true, true, true] },
+  { label: "مرايا جانبية كهربائية", values: [true, true, true] },
+];
+
 export const DEFAULT_MATRIX_ROWS: Omit<MatrixFeatureRow, "id">[] = [
+  ...CORE_SAFETY_AND_STANDARD_ROWS,
   { label: "شاشة وسطية ذكية", values: [true, true, true] },
   { label: "Apple CarPlay و Android Auto", values: [true, true, true] },
   { label: "إضاءة LED كاملة", values: [true, true, true] },
@@ -36,10 +58,9 @@ const EXTRA_QUICK_CHIPS = [
   "7 مقاعد عائلية",
   "نظام صوتي فاخر",
   "إضاءة محيطية ذكية",
-  "مثبت سرعة ذكي",
   "تشغيل المحرك عن بعد",
   "ركن آلي ذاتي",
-  "مراقبة ضغط الإطارات TPMS",
+  "فرامل يد إلكترونية EPB + Auto Hold",
   "جنوط ألمنيوم رياضية",
 ] as const;
 
@@ -137,6 +158,21 @@ export function CarFeaturesMatrixEditor({
     onChange(createDefaultMatrixRows());
   };
 
+  const handlePrependCoreSafety = () => {
+    const existingLabels = new Set(rows.map((r) => r.label.trim()));
+    const missing = CORE_SAFETY_AND_STANDARD_ROWS.filter(
+      (item) => !existingLabels.has(item.label.trim())
+    ).map((item, idx) => ({
+      id: `feat-safety-${Date.now()}-${idx}`,
+      label: item.label,
+      values: [...item.values] as MatrixFeatureRow["values"],
+    }));
+
+    if (missing.length > 0) {
+      onChange([...missing, ...rows]);
+    }
+  };
+
   return (
     <div className="rounded-xl bg-white border border-border-subtle p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -150,14 +186,25 @@ export function CarFeaturesMatrixEditor({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleResetPresets}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border-subtle text-[11px] font-bold text-navy-900 hover:border-gold-500 transition-colors cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5 text-gold-600" />
-          <span>استعادة المميزات الشائعة</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePrependCoreSafety}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gold-100/70 border border-gold-500/45 text-[11px] font-bold text-navy-900 hover:bg-gold-100 transition-colors cursor-pointer"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-gold-600" />
+            <span>إضافة ميزات الأمان في المقدمة</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleResetPresets}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border-subtle text-[11px] font-bold text-navy-900 hover:border-gold-500 transition-colors cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-gold-600" />
+            <span>استعادة المميزات الشائعة</span>
+          </button>
+        </div>
       </div>
 
       {/* Quick Add Chips */}
