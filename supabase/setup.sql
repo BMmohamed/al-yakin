@@ -81,10 +81,21 @@ ALTER TABLE public.al_yaqeen_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.al_yaqeen_offers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.al_yaqeen_quotes ENABLE ROW LEVEL SECURITY;
 
+-- Strict admin claim check (users cannot self-modify app_metadata)
+CREATE OR REPLACE FUNCTION public.al_yaqeen_is_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+  SELECT coalesce((select auth.jwt()) -> 'app_metadata' ->> 'role', '') = 'admin';
+$$;
+
 -- Public read policies (anon + authenticated)
 CREATE POLICY "al_yaqeen_cars_public_read"
   ON public.al_yaqeen_cars FOR SELECT TO anon, authenticated
-  USING (is_visible = true OR (select auth.uid()) IS NOT NULL);
+  USING (is_visible = true OR (select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_settings_public_read"
   ON public.al_yaqeen_settings FOR SELECT TO anon, authenticated
@@ -92,64 +103,69 @@ CREATE POLICY "al_yaqeen_settings_public_read"
 
 CREATE POLICY "al_yaqeen_offers_public_read"
   ON public.al_yaqeen_offers FOR SELECT TO anon, authenticated
-  USING (status = 'نشط' OR (select auth.uid()) IS NOT NULL);
+  USING (status = 'نشط' OR (select public.al_yaqeen_is_admin()));
 
--- Public quote submission (WhatsApp inquiry logging)
+-- Public quote submission (WhatsApp inquiry logging, constrained to 'جديد')
 CREATE POLICY "al_yaqeen_quotes_public_insert"
   ON public.al_yaqeen_quotes FOR INSERT TO anon, authenticated
   WITH CHECK (
-    char_length(trim(customer_name)) > 0
-    AND char_length(trim(car_name)) > 0
+    status = 'جديد'
+    AND char_length(trim(customer_name)) BETWEEN 1 AND 120
+    AND char_length(trim(car_name)) BETWEEN 1 AND 160
+    AND char_length(trim(color_and_trim)) BETWEEN 1 AND 160
+    AND char_length(trim(source)) BETWEEN 1 AND 80
+    AND (customer_phone IS NULL OR char_length(customer_phone) <= 40)
+    AND (notes IS NULL OR char_length(notes) <= 1000)
   );
 
--- Authenticated admin full management policies
+-- Admin-only full management policies
 CREATE POLICY "al_yaqeen_cars_admin_insert"
   ON public.al_yaqeen_cars FOR INSERT TO authenticated
-  WITH CHECK ((select auth.uid()) IS NOT NULL);
+  WITH CHECK ((select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_cars_admin_update"
   ON public.al_yaqeen_cars FOR UPDATE TO authenticated
-  USING ((select auth.uid()) IS NOT NULL)
-  WITH CHECK ((select auth.uid()) IS NOT NULL);
+  USING ((select public.al_yaqeen_is_admin()))
+  WITH CHECK ((select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_cars_admin_delete"
   ON public.al_yaqeen_cars FOR DELETE TO authenticated
-  USING ((select auth.uid()) IS NOT NULL);
+  USING ((select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_settings_admin_insert"
   ON public.al_yaqeen_settings FOR INSERT TO authenticated
-  WITH CHECK ((select auth.uid()) IS NOT NULL);
+  WITH CHECK ((select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_settings_admin_update"
   ON public.al_yaqeen_settings FOR UPDATE TO authenticated
-  USING ((select auth.uid()) IS NOT NULL)
-  WITH CHECK ((select auth.uid()) IS NOT NULL);
+  USING ((select public.al_yaqeen_is_admin()))
+  WITH CHECK ((select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_offers_admin_insert"
   ON public.al_yaqeen_offers FOR INSERT TO authenticated
-  WITH CHECK ((select auth.uid()) IS NOT NULL);
+  WITH CHECK ((select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_offers_admin_update"
   ON public.al_yaqeen_offers FOR UPDATE TO authenticated
-  USING ((select auth.uid()) IS NOT NULL)
-  WITH CHECK ((select auth.uid()) IS NOT NULL);
+  USING ((select public.al_yaqeen_is_admin()))
+  WITH CHECK ((select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_offers_admin_delete"
   ON public.al_yaqeen_offers FOR DELETE TO authenticated
-  USING ((select auth.uid()) IS NOT NULL);
+  USING ((select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_quotes_admin_select"
   ON public.al_yaqeen_quotes FOR SELECT TO authenticated
-  USING ((select auth.uid()) IS NOT NULL);
+  USING ((select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_quotes_admin_update"
   ON public.al_yaqeen_quotes FOR UPDATE TO authenticated
-  USING ((select auth.uid()) IS NOT NULL)
-  WITH CHECK ((select auth.uid()) IS NOT NULL);
+  USING ((select public.al_yaqeen_is_admin()))
+  WITH CHECK ((select public.al_yaqeen_is_admin()));
 
 CREATE POLICY "al_yaqeen_quotes_admin_delete"
   ON public.al_yaqeen_quotes FOR DELETE TO authenticated
-  USING ((select auth.uid()) IS NOT NULL);
+  USING ((select public.al_yaqeen_is_admin()));
 
 -- ============================================================================
 -- Initial Seed Data

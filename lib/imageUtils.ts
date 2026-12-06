@@ -4,6 +4,8 @@ export interface WebpConversionResult {
   format: "webp" | "jpeg";
 }
 
+const MAX_IMAGE_UPLOAD_BYTES = 15 * 1024 * 1024;
+
 /**
  * Converts any browser-readable image file (PNG, JPG, JPEG, GIF, AVIF, WEBP, etc.)
  * into an optimized WebP data URL while preserving visual quality and transparency.
@@ -12,6 +14,18 @@ export function convertImageFileToWebp(
   file: File,
   options: { maxWidth?: number; quality?: number } = {}
 ): Promise<WebpConversionResult> {
+  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
+    return Promise.reject(
+      new Error("يرجى اختيار ملف صورة قياسي (JPG, PNG, WEBP, AVIF) فقط.")
+    );
+  }
+
+  if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+    return Promise.reject(
+      new Error("حجم الصورة يتجاوز الحد المسموح به (15 ميجابايت).")
+    );
+  }
+
   const maxWidth = options.maxWidth ?? 1200;
   const quality = options.quality ?? 0.86;
 

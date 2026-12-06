@@ -14,6 +14,7 @@ import {
   deleteQuoteFromStore,
   updateQuoteInStore,
 } from "@/lib/showroomStore";
+import { sanitizeCsvCell } from "@/lib/security";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import type { AdminCar, QuoteRequest, QuoteStatus } from "@/types/admin";
 
@@ -92,7 +93,7 @@ export function QuotesView({
     const csv =
       "\uFEFF" +
       [headers, ...rows]
-        .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+        .map((r) => r.map((c) => sanitizeCsvCell(c)).join(","))
         .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

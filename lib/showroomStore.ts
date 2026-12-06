@@ -3,6 +3,11 @@
 import { useSyncExternalStore } from "react";
 import { mockCars } from "@/data/mockCars";
 import {
+  sanitizeColorHex,
+  sanitizeDocumentUrl,
+  sanitizeMediaUrl,
+} from "@/lib/security";
+import {
   dbDeleteCar,
   dbDeleteOffer,
   dbDeleteQuote,
@@ -157,20 +162,167 @@ function cleanLegacyText(value: string): string {
     .trim();
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function pickStr(
+  obj: Record<string, unknown>,
+  key: keyof HomepageConfig,
+  fallback: string
+): string {
+  const val = obj[key];
+  return typeof val === "string" ? val : fallback;
+}
+
 function sanitizeState(parsed: Partial<ShowroomState>): ShowroomState {
+  const safeCarsInput = Array.isArray(parsed.cars)
+    ? parsed.cars.filter(
+        (car): car is AdminCar =>
+          isPlainRecord(car) &&
+          typeof car.id === "string" &&
+          typeof car.slug === "string" &&
+          typeof car.modelAr === "string" &&
+          Array.isArray(car.trims) &&
+          Array.isArray(car.colors) &&
+          isPlainRecord(car.specs)
+      )
+    : [];
+
   const cars: AdminCar[] =
-    Array.isArray(parsed.cars) && parsed.cars.length > 0
-      ? parsed.cars.map((car) => ({
+    safeCarsInput.length > 0
+      ? safeCarsInput.map((car) => ({
           ...car,
           badge:
             (car.badge as string) === "أصفار 2026" ? "موديل 2026" : car.badge,
+          colors: car.colors.map((c) => ({
+            name: String(c.name ?? ""),
+            hex: sanitizeColorHex(c.hex),
+            image: sanitizeMediaUrl(c.image),
+          })),
+          gallery: Array.isArray(car.gallery)
+            ? car.gallery.map((g) => ({
+                ...g,
+                url: sanitizeMediaUrl(g.url),
+              }))
+            : undefined,
+          brochureUrl: sanitizeDocumentUrl(car.brochureUrl),
           isVisible: car.isVisible ?? true,
         }))
       : DEFAULT_SHOWROOM_STATE.cars;
 
+  const hp: Record<string, unknown> = isPlainRecord(parsed.homepage)
+    ? parsed.homepage
+    : {};
+  const rawWhatsappDigits = pickStr(
+    hp,
+    "whatsappNumber",
+    DEFAULT_HOMEPAGE_CONFIG.whatsappNumber
+  ).replace(/[^\d]/g, "");
+
   const rawHomepage: HomepageConfig = {
-    ...DEFAULT_HOMEPAGE_CONFIG,
-    ...(parsed.homepage ?? {}),
+    heroBadge: pickStr(hp, "heroBadge", DEFAULT_HOMEPAGE_CONFIG.heroBadge),
+    heroTitlePrefix: pickStr(
+      hp,
+      "heroTitlePrefix",
+      DEFAULT_HOMEPAGE_CONFIG.heroTitlePrefix
+    ),
+    heroTitleHighlight: pickStr(
+      hp,
+      "heroTitleHighlight",
+      DEFAULT_HOMEPAGE_CONFIG.heroTitleHighlight
+    ),
+    heroSubtitle: pickStr(
+      hp,
+      "heroSubtitle",
+      DEFAULT_HOMEPAGE_CONFIG.heroSubtitle
+    ),
+    heroCtaText: pickStr(
+      hp,
+      "heroCtaText",
+      DEFAULT_HOMEPAGE_CONFIG.heroCtaText
+    ),
+    heroImage: sanitizeMediaUrl(
+      pickStr(hp, "heroImage", DEFAULT_HOMEPAGE_CONFIG.heroImage),
+      DEFAULT_HOMEPAGE_CONFIG.heroImage
+    ),
+    heroCarModelLabel: pickStr(
+      hp,
+      "heroCarModelLabel",
+      DEFAULT_HOMEPAGE_CONFIG.heroCarModelLabel
+    ),
+    heroCarPrice:
+      typeof hp.heroCarPrice === "number" && Number.isFinite(hp.heroCarPrice)
+        ? hp.heroCarPrice
+        : DEFAULT_HOMEPAGE_CONFIG.heroCarPrice,
+    spotlightCarId: pickStr(
+      hp,
+      "spotlightCarId",
+      DEFAULT_HOMEPAGE_CONFIG.spotlightCarId
+    ),
+    trendingCarId: pickStr(
+      hp,
+      "trendingCarId",
+      DEFAULT_HOMEPAGE_CONFIG.trendingCarId
+    ),
+    trendingBadge: pickStr(
+      hp,
+      "trendingBadge",
+      DEFAULT_HOMEPAGE_CONFIG.trendingBadge
+    ),
+    trendingTitleLabel: pickStr(
+      hp,
+      "trendingTitleLabel",
+      DEFAULT_HOMEPAGE_CONFIG.trendingTitleLabel
+    ),
+    trendingModelEn: pickStr(
+      hp,
+      "trendingModelEn",
+      DEFAULT_HOMEPAGE_CONFIG.trendingModelEn
+    ),
+    trendingModelAr: pickStr(
+      hp,
+      "trendingModelAr",
+      DEFAULT_HOMEPAGE_CONFIG.trendingModelAr
+    ),
+    trendingDescription: pickStr(
+      hp,
+      "trendingDescription",
+      DEFAULT_HOMEPAGE_CONFIG.trendingDescription
+    ),
+    trendingImage: sanitizeMediaUrl(
+      pickStr(hp, "trendingImage", DEFAULT_HOMEPAGE_CONFIG.trendingImage),
+      DEFAULT_HOMEPAGE_CONFIG.trendingImage
+    ),
+    trendingStatusPill: pickStr(
+      hp,
+      "trendingStatusPill",
+      DEFAULT_HOMEPAGE_CONFIG.trendingStatusPill
+    ),
+    trendingCtaText: pickStr(
+      hp,
+      "trendingCtaText",
+      DEFAULT_HOMEPAGE_CONFIG.trendingCtaText
+    ),
+    whatsappNumber:
+      rawWhatsappDigits.length >= 7
+        ? rawWhatsappDigits
+        : DEFAULT_HOMEPAGE_CONFIG.whatsappNumber,
+    phoneDisplay: pickStr(
+      hp,
+      "phoneDisplay",
+      DEFAULT_HOMEPAGE_CONFIG.phoneDisplay
+    ),
+    showroomAddress: pickStr(
+      hp,
+      "showroomAddress",
+      DEFAULT_HOMEPAGE_CONFIG.showroomAddress
+    ),
+    workingHours: pickStr(
+      hp,
+      "workingHours",
+      DEFAULT_HOMEPAGE_CONFIG.workingHours
+    ),
   };
 
   const homepage: HomepageConfig = {
@@ -199,11 +351,23 @@ function sanitizeState(parsed: Partial<ShowroomState>): ShowroomState {
   };
 
   const offers: ShowroomOffer[] = Array.isArray(parsed.offers)
-    ? parsed.offers
+    ? parsed.offers.filter(
+        (o): o is ShowroomOffer =>
+          isPlainRecord(o) &&
+          typeof o.id === "string" &&
+          typeof o.title === "string" &&
+          typeof o.description === "string"
+      )
     : DEFAULT_OFFERS;
 
   const quotes: QuoteRequest[] = Array.isArray(parsed.quotes)
-    ? parsed.quotes
+    ? parsed.quotes.filter(
+        (q): q is QuoteRequest =>
+          isPlainRecord(q) &&
+          typeof q.id === "string" &&
+          typeof q.customerName === "string" &&
+          typeof q.carName === "string"
+      )
     : DEFAULT_QUOTES;
 
   return { cars, homepage, offers, quotes };
@@ -600,9 +764,19 @@ export function deleteQuoteFromStore(quoteId: string): void {
 }
 
 export function importShowroomJson(jsonStr: string): boolean {
+  if (jsonStr.length > 5 * 1024 * 1024) {
+    return false;
+  }
   try {
-    const parsed = JSON.parse(jsonStr) as Partial<ShowroomState>;
-    const sanitized = sanitizeState(parsed);
+    const parsed = JSON.parse(jsonStr, (key, value) =>
+      key === "__proto__" || key === "constructor" || key === "prototype"
+        ? undefined
+        : value
+    ) as unknown;
+    if (!isPlainRecord(parsed) || !Array.isArray(parsed.cars)) {
+      return false;
+    }
+    const sanitized = sanitizeState(parsed as Partial<ShowroomState>);
     writeState(sanitized);
     void dbSyncFullState(sanitized);
     return true;

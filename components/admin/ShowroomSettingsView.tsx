@@ -57,14 +57,19 @@ export function ShowroomSettingsView({
 
   const handleImportJson = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      onNotify("حجم ملف النسخة الاحتياطية يتجاوز الحد المسموح به (5 ميجابايت).");
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const ok = importShowroomJson(String(reader.result));
       onNotify(
         ok
           ? "تمت استعادة بيانات المعرض من النسخة الاحتياطية بنجاح."
-          : "تعذر قراءة الملف؛ يرجى التأكد من صحة ملف JSON."
+          : "تعذر قراءة الملف؛ يرجى التأكد من صحة ملف JSON وبنية البيانات."
       );
     };
     reader.readAsText(file);

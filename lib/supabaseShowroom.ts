@@ -1,3 +1,8 @@
+import {
+  sanitizeColorHex,
+  sanitizeDocumentUrl,
+  sanitizeMediaUrl,
+} from "@/lib/security";
 import { supabase } from "@/lib/supabaseClient";
 import type {
   AdminCar,
@@ -74,11 +79,22 @@ function mapRowToAdminCar(row: CarDbRow): AdminCar {
     badge:
       row.badge === "أصفار 2026" ? "موديل 2026" : (row.badge as CarBadge),
     trims: Array.isArray(row.trims) ? row.trims : [],
-    colors: Array.isArray(row.colors) ? row.colors : [],
+    colors: Array.isArray(row.colors)
+      ? row.colors.map((c) => ({
+          name: String(c?.name ?? ""),
+          hex: sanitizeColorHex(c?.hex),
+          image: sanitizeMediaUrl(c?.image),
+        }))
+      : [],
     specs: row.specs,
     comparisonRows: row.comparison_rows ?? undefined,
-    gallery: row.gallery ?? undefined,
-    brochureUrl: row.brochure_url ?? undefined,
+    gallery: Array.isArray(row.gallery)
+      ? row.gallery.map((g) => ({
+          ...g,
+          url: sanitizeMediaUrl(g?.url),
+        }))
+      : undefined,
+    brochureUrl: sanitizeDocumentUrl(row.brochure_url),
     isFeatured: Boolean(row.is_featured),
     isVisible: Boolean(row.is_visible),
   };
@@ -171,8 +187,10 @@ export async function fetchShowroomStateFromSupabase(): Promise<Partial<Showroom
 
   try {
     const {
-      data: { session },
-    } = await supabase.auth.getSession();
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    const isAuthenticated = !authError && Boolean(user);
 
     const [carsRes, settingsRes, offersRes, quotesRes] = await Promise.all([
       supabase
@@ -189,7 +207,7 @@ export async function fetchShowroomStateFromSupabase(): Promise<Partial<Showroom
         .from("al_yaqeen_offers")
         .select("*")
         .order("created_at", { ascending: false }),
-      session
+      isAuthenticated
         ? supabase
             .from("al_yaqeen_quotes")
             .select("*")
@@ -211,7 +229,7 @@ export async function fetchShowroomStateFromSupabase(): Promise<Partial<Showroom
       result.offers = (offersRes.data as OfferDbRow[]).map(mapRowToOffer);
     }
 
-    if (session && !quotesRes.error && Array.isArray(quotesRes.data)) {
+    if (isAuthenticated && !quotesRes.error && Array.isArray(quotesRes.data)) {
       result.quotes = (quotesRes.data as QuoteDbRow[]).map(mapRowToQuote);
     }
 
@@ -221,38 +239,62 @@ export async function fetchShowroomStateFromSupabase(): Promise<Partial<Showroom
   }
 }
 
+function logDbError(action: string, error: { message?: string } | null): void {
+  if (error && process.env.NODE_ENV !== "production") {
+    console.warn(`[Supabase] ${action} failed:`, error.message ?? error);
+  }
+}
+
 export async function dbUpsertCar(car: AdminCar, sortOrder = 0): Promise<void> {
   if (!supabase) return;
-  await supabase.from("al_yaqeen_cars").upsert(mapAdminCarToRow(car, sortOrder));
+  const { error } = await supabase
+    .from("al_yaqeen_cars")
+    .upsert(mapAdminCarToRow(car, sortOrder));
+  logDbError("dbUpsertCar", error);
 }
 
 export async function dbDeleteCar(carId: string): Promise<void> {
   if (!supabase) return;
-  await supabase.from("al_yaqeen_cars").delete().eq("id", carId);
+  const { error } = await supabase
+    .from("al_yaqeen_cars")
+    .delete()
+    .eq("id", carId);
+  logDbError("dbDeleteCar", error);
 }
 
 export async function dbUpsertSettings(config: HomepageConfig): Promise<void> {
   if (!supabase) return;
-  await supabase.from("al_yaqeen_settings").upsert({
+  const { error } = await supabase.from("al_yaqeen_settings").upsert({
     id: "default",
     config,
     updated_at: new Date().toISOString(),
   });
+  logDbError("dbUpsertSettings", error);
 }
 
 export async function dbUpsertOffer(offer: ShowroomOffer): Promise<void> {
   if (!supabase) return;
-  await supabase.from("al_yaqeen_offers").upsert(mapOfferToRow(offer));
+  const { error } = await supabase
+    .from("al_yaqeen_offers")
+    .upsert(mapOfferToRow(offer));
+  logDbError("dbUpsertOffer", error);
 }
 
 export async function dbDeleteOffer(offerId: string): Promise<void> {
   if (!supabase) return;
-  await supabase.from("al_yaqeen_offers").delete().eq("id", offerId);
+  const { error } = await supabase
+    .from("al_yaqeen_offers")
+    .delete()
+    .eq("id", offerId);
+  logDbError("dbDeleteOffer", error);
 }
 
 export async function dbInsertQuote(quote: QuoteRequest): Promise<void> {
   if (!supabase) return;
-  await supabase.from("al_yaqeen_quotes").insert(mapQuoteToRow(quote));
+  const { error } = await supabase
+    .from("al_yaqeen_quotes")
+    .insert(mapQuoteToRow(quote));
+  logDbError("dbInsertQuote", error);
 }
 
 export async function dbUpdateQuote(
@@ -267,12 +309,20 @@ export async function dbUpdateQuote(
     payload.customer_name = updates.customerName;
   if (updates.customerPhone !== undefined)
     payload.customer_phone = updates.customerPhone ?? null;
-  await supabase.from("al_yaqeen_quotes").update(payload).eq("id", quoteId);
+  const { error } = await supabase
+    .from("al_yaqeen_quotes")
+    .update(payload)
+    .eq("id", quoteId);
+  logDbError("dbUpdateQuote", error);
 }
 
 export async function dbDeleteQuote(quoteId: string): Promise<void> {
   if (!supabase) return;
-  await supabase.from("al_yaqeen_quotes").delete().eq("id", quoteId);
+  const { error } = await supabase
+    .from("al_yaqeen_quotes")
+    .delete()
+    .eq("id", quoteId);
+  logDbError("dbDeleteQuote", error);
 }
 
 export async function dbSyncFullState(state: ShowroomState): Promise<void> {

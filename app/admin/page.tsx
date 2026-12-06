@@ -27,7 +27,7 @@ const VIEW_TITLES: Record<AdminTabKey, string> = {
   settings: "إعدادات المعرض والنسخ الاحتياطي",
 };
 
-const ADMIN_LOCK_PIN = "2026";
+const LOCK_STORAGE_KEY = "al_yaqeen_admin_locked";
 
 export default function AdminDashboardPage() {
   const store = useShowroomStore();
@@ -38,9 +38,13 @@ export default function AdminDashboardPage() {
   const [formFocusTrigger, setFormFocusTrigger] = useState(0);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [isLocked, setIsLocked] = useState(false);
-  const [pinInput, setPinInput] = useState("");
-  const [pinError, setPinError] = useState(false);
+  const [isLocked, setIsLocked] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.sessionStorage.getItem(LOCK_STORAGE_KEY) === "1";
+  });
+  const [unlockPassword, setUnlockPassword] = useState("");
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [unlockSubmitting, setUnlockSubmitting] = useState(false);
 
   const [authChecking, setAuthChecking] = useState(isSupabaseConfigured);
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
@@ -53,9 +57,9 @@ export default function AdminDashboardPage() {
     if (!supabase) return;
     let isMounted = true;
 
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getUser().then(({ data, error }) => {
       if (!isMounted) return;
-      const email = data.session?.user?.email ?? null;
+      const email = !error ? data.user?.email ?? null : null;
       setSessionEmail(email);
       setAuthChecking(false);
       if (email) {
@@ -70,6 +74,9 @@ export default function AdminDashboardPage() {
       setSessionEmail(email);
       if (email) {
         void refreshShowroomFromSupabase();
+      } else if (typeof window !== "undefined") {
+        window.sessionStorage.removeItem(LOCK_STORAGE_KEY);
+        setIsLocked(false);
       }
     });
 
@@ -102,6 +109,10 @@ export default function AdminDashboardPage() {
   };
 
   const handleSignOut = async () => {
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(LOCK_STORAGE_KEY);
+    }
+    setIsLocked(false);
     if (!supabase) return;
     await supabase.auth.signOut();
     setSessionEmail(null);
@@ -122,16 +133,45 @@ export default function AdminDashboardPage() {
     setFormFocusTrigger((n) => n + 1);
   };
 
-  const handleUnlock = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (pinInput.trim() === ADMIN_LOCK_PIN) {
-      setIsLocked(false);
-      setPinInput("");
-      setPinError(false);
-      showToast("تم فتح لوحة الإدارة بنجاح.");
-    } else {
-      setPinError(true);
+  const handleLockScreen = () => {
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem(LOCK_STORAGE_KEY, "1");
     }
+    setUnlockPassword("");
+    setUnlockError(null);
+    setIsLocked(true);
+  };
+
+  const handleUnlock = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || !sessionEmail) {
+      if (typeof window !== "undefined") {
+        window.sessionStorage.removeItem(LOCK_STORAGE_KEY);
+      }
+      setIsLocked(false);
+      return;
+    }
+
+    setUnlockSubmitting(true);
+    setUnlockError(null);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: sessionEmail,
+      password: unlockPassword,
+    });
+    setUnlockSubmitting(false);
+
+    if (error) {
+      setUnlockError("كلمة المرور غير صحيحة.");
+      return;
+    }
+
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(LOCK_STORAGE_KEY);
+    }
+    setIsLocked(false);
+    setUnlockPassword("");
+    setUnlockError(null);
+    showToast("تم فتح لوحة الإدارة بنجاح.");
   };
 
   const visibleCarsCount = store.cars.filter((c) => c.isVisible).length;
@@ -150,6 +190,27 @@ export default function AdminDashboardPage() {
         <p className="text-sm font-bold text-white/85">
           جاري التحقق من جلسة الإدارة والاتصال بـ Supabase...
         </p>
+      </div>
+    );
+  }
+
+  if (!isSupabaseConfigured && process.env.NODE_ENV === "production") {
+    return (
+      <div className="min-h-screen bg-navy-900 text-white flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <ShieldCheck className="w-10 h-10 text-gold-400" />
+        <h1 className="text-xl font-extrabold">
+          لوحة الإدارة مقفلة لعدم تهيئة المصادقة
+        </h1>
+        <p className="text-xs text-white/75 max-w-md leading-relaxed">
+          يجب ضبط متغيرات Supabase البيئية في بيئة الإنتاج قبل إتاحة الوصول إلى
+          لوحة التحكم.
+        </p>
+        <Link
+          href="/"
+          className="px-5 py-2.5 rounded-xl bg-gold-500 text-navy-900 text-xs font-bold"
+        >
+          العودة إلى الموقع الرئيسي
+        </Link>
       </div>
     );
   }
@@ -240,7 +301,7 @@ export default function AdminDashboardPage() {
         newQuotesCount={newQuotesCount}
         isMobileOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
-        onLockScreen={() => setIsLocked(true)}
+        onLockScreen={handleLockScreen}
         adminEmail={sessionEmail}
         onSignOut={isSupabaseConfigured ? handleSignOut : undefined}
       />
@@ -387,7 +448,7 @@ export default function AdminDashboardPage() {
         </main>
       </div>
 
-      {/* Optional Quick Screen Lock Overlay */}
+      {/* Screen Lock Overlay */}
       <AnimatePresence>
         {isLocked && (
           <motion.div
@@ -409,39 +470,51 @@ export default function AdminDashboardPage() {
                   تم قفل لوحة التحكم
                 </h2>
                 <p className="text-xs text-[#44474E] mt-1">
-                  أدخل رمز الوصول السريع (الرمز الافتراضي:{" "}
-                  <span className="font-latin font-bold text-navy-900">
-                    2026
-                  </span>
-                  )
+                  {isSupabaseConfigured && sessionEmail
+                    ? `أدخل كلمة مرور حساب المشرف (${sessionEmail}) للمتابعة.`
+                    : "اضغط فتح للمتابعة في وضع التطوير المحلي."}
                 </p>
               </div>
 
-              <input
-                type="password"
-                dir="ltr"
-                autoFocus
-                value={pinInput}
-                onChange={(e) => {
-                  setPinInput(e.target.value);
-                  setPinError(false);
-                }}
-                placeholder="••••"
-                className="w-full text-center font-latin text-xl tracking-[0.5em] rounded-xl bg-surface border border-border-subtle py-3 px-4 focus:outline-none focus:border-gold-500"
-              />
-
-              {pinError && (
-                <p className="text-xs font-bold text-rose-600">
-                  الرمز غير صحيح — جرب 2026
-                </p>
+              {isSupabaseConfigured && sessionEmail && (
+                <input
+                  type="password"
+                  dir="ltr"
+                  required
+                  autoFocus
+                  value={unlockPassword}
+                  onChange={(e) => {
+                    setUnlockPassword(e.target.value);
+                    setUnlockError(null);
+                  }}
+                  placeholder="••••••••"
+                  className="w-full text-center font-latin text-lg rounded-xl bg-surface border border-border-subtle py-3 px-4 focus:outline-none focus:border-gold-500"
+                />
               )}
 
-              <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-navy-900 text-white border border-gold-500 font-bold text-sm hover:bg-navy-800 cursor-pointer"
-              >
-                فتح لوحة التحكم
-              </button>
+              {unlockError && (
+                <p className="text-xs font-bold text-rose-600">{unlockError}</p>
+              )}
+
+              <div className="space-y-2">
+                <button
+                  type="submit"
+                  disabled={unlockSubmitting}
+                  className="w-full py-3 rounded-xl bg-navy-900 text-white border border-gold-500 font-bold text-sm hover:bg-navy-800 disabled:opacity-60 cursor-pointer"
+                >
+                  {unlockSubmitting ? "جاري التحقق..." : "فتح لوحة التحكم"}
+                </button>
+
+                {isSupabaseConfigured && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSignOut()}
+                    className="w-full py-2 rounded-xl text-xs font-bold text-[#44474E] hover:text-rose-600 cursor-pointer"
+                  >
+                    تسجيل الخروج الكامل
+                  </button>
+                )}
+              </div>
             </form>
           </motion.div>
         )}
