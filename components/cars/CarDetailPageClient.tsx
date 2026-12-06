@@ -19,7 +19,10 @@ import {
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
 import { getCarGalleryImages } from "@/lib/carGallery";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
-import { getCarInquiryWhatsAppUrl } from "@/lib/whatsapp";
+import {
+  formatCarSpecsSummary,
+  getCarInquiryWhatsAppUrl,
+} from "@/lib/whatsapp";
 import { CAR_CATEGORY_LABELS } from "@/types/car";
 
 interface CarDetailPageClientProps {
@@ -78,6 +81,8 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
     color: selectedColor?.name,
     price: selectedTrim?.price ?? car.startingPrice,
     currency: car.currency,
+    hidePrice: car.hidePrice,
+    specsSummary: formatCarSpecsSummary(car.specs),
     phone: homepage.whatsappNumber,
   });
 
@@ -311,18 +316,41 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
 
             {/* Price & Features Box */}
             <div className="rounded-xl bg-surface p-4 border border-border-subtle space-y-3">
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#44474E]">
-                  سعر فئة ({selectedTrim?.name})
+                  {car.hidePrice
+                    ? `فئة (${selectedTrim?.name})`
+                    : `سعر فئة (${selectedTrim?.name})`}
                 </span>
-                <p className="font-latin text-2xl sm:text-3xl font-extrabold text-navy-900 tabular-nums">
-                  {(selectedTrim?.price ?? car.startingPrice).toLocaleString(
-                    "en-US"
-                  )}{" "}
-                  <span className="font-sans text-sm font-bold">
-                    {car.currency}
-                  </span>
-                </p>
+                {car.hidePrice ? (
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() =>
+                      logInquiryFromSite({
+                        carName: car.modelAr,
+                        carId: car.id,
+                        colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
+                        currency: car.currency,
+                        source: "صفحة السيارة (طلب سعر)",
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gold-100 text-navy-900 border border-gold-500/60 hover:bg-gold-200/80 text-xs font-extrabold transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-gold-600" />
+                    <span>تواصل لطلب السعر</span>
+                  </a>
+                ) : (
+                  <p className="font-latin text-2xl sm:text-3xl font-extrabold text-navy-900 tabular-nums">
+                    {(selectedTrim?.price ?? car.startingPrice).toLocaleString(
+                      "en-US"
+                    )}{" "}
+                    <span className="font-sans text-sm font-bold">
+                      {car.currency}
+                    </span>
+                  </p>
+                )}
               </div>
               <ul className="space-y-1.5 text-xs text-navy-900 pt-2 border-t border-border-subtle">
                 {selectedTrim?.features.map((feat) => (
@@ -373,21 +401,27 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() =>
-                logInquiryFromSite({
-                  carName: car.modelAr,
-                  carId: car.id,
-                  colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
-                  price: selectedTrim?.price ?? car.startingPrice,
-                  currency: car.currency,
-                  source: "صفحة السيارة المستقلة",
-                })
-              }
-              className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-xl bg-navy-900 text-white border border-gold-500 hover:bg-navy-800 font-extrabold text-sm transition-colors shadow-md"
-            >
-              <MessageCircle className="w-5 h-5 text-gold-400" />
-              <span>احجز هذه الفئة عبر واتساب</span>
-            </a>
+                onClick={() =>
+                  logInquiryFromSite({
+                    carName: car.modelAr,
+                    carId: car.id,
+                    colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
+                    price: car.hidePrice
+                      ? undefined
+                      : selectedTrim?.price ?? car.startingPrice,
+                    currency: car.currency,
+                    source: "صفحة السيارة المستقلة",
+                  })
+                }
+                className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-xl bg-navy-900 text-white border border-gold-500 hover:bg-navy-800 font-extrabold text-sm transition-colors shadow-md"
+              >
+                <MessageCircle className="w-5 h-5 text-gold-400" />
+                <span>
+                  {car.hidePrice
+                    ? "اطلب سعر هذه الفئة عبر واتساب"
+                    : "احجز هذه الفئة عبر واتساب"}
+                </span>
+              </a>
           </div>
         </div>
 

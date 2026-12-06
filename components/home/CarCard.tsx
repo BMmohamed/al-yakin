@@ -15,7 +15,10 @@ import {
 } from "lucide-react";
 import { LUXURY_EASE } from "@/components/common/Motion";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
-import { getCarInquiryWhatsAppUrl } from "@/lib/whatsapp";
+import {
+  formatCarSpecsSummary,
+  getCarInquiryWhatsAppUrl,
+} from "@/lib/whatsapp";
 import { CAR_CATEGORY_LABELS, type Car } from "@/types/car";
 
 interface CarCardProps {
@@ -45,6 +48,8 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
     color: selectedColor?.name,
     price: displayPrice,
     currency: car.currency,
+    hidePrice: car.hidePrice,
+    specsSummary: formatCarSpecsSummary(car.specs),
     phone: homepage.whatsappNumber,
   });
 
@@ -249,16 +254,39 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
 
       {/* Footer Price & Dual Action Buttons */}
       <footer className="p-5 pt-4 flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-[#44474E]">
-            سعر فئة ({selectedTrim?.name})
+            {car.hidePrice
+              ? `فئة (${selectedTrim?.name})`
+              : `سعر فئة (${selectedTrim?.name})`}
           </span>
-          <p className="font-latin text-2xl font-bold text-navy-900 tabular-nums">
-            {displayPrice.toLocaleString("en-US")}{" "}
-            <span className="font-sans text-sm font-bold text-navy-900">
-              {car.currency}
-            </span>
-          </p>
+          {car.hidePrice ? (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() =>
+                logInquiryFromSite({
+                  carName: car.modelAr,
+                  carId: car.id,
+                  colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
+                  currency: car.currency,
+                  source: "بطاقة السيارة (طلب سعر)",
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-100 text-navy-900 border border-gold-500/60 hover:bg-gold-200/80 text-xs font-extrabold transition-colors"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+              <span>تواصل لطلب السعر</span>
+            </a>
+          ) : (
+            <p className="font-latin text-2xl font-bold text-navy-900 tabular-nums">
+              {displayPrice.toLocaleString("en-US")}{" "}
+              <span className="font-sans text-sm font-bold text-navy-900">
+                {car.currency}
+              </span>
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
@@ -284,7 +312,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
                 carName: car.modelAr,
                 carId: car.id,
                 colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
-                price: displayPrice,
+                price: car.hidePrice ? undefined : displayPrice,
                 currency: car.currency,
                 source: "بطاقة السيارة",
               })
@@ -297,7 +325,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
               className="w-4 h-4 text-gold-400 shrink-0"
               aria-hidden="true"
             />
-            <span>اطلب عرض سعر</span>
+            <span>{car.hidePrice ? "اطلب السعر" : "اطلب عرض سعر"}</span>
           </a>
         </div>
       </footer>

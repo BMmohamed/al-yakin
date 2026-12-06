@@ -84,16 +84,24 @@ export function CarsCatalogClient() {
         return false;
       }
 
-      if (selectedBudget === "under-20" && car.startingPrice >= 20000) {
+      if (
+        selectedBudget === "under-20" &&
+        (car.hidePrice || car.startingPrice >= 20000)
+      ) {
         return false;
       }
       if (
         selectedBudget === "20-30" &&
-        (car.startingPrice < 20000 || car.startingPrice > 30000)
+        (car.hidePrice ||
+          car.startingPrice < 20000 ||
+          car.startingPrice > 30000)
       ) {
         return false;
       }
-      if (selectedBudget === "above-30" && car.startingPrice <= 30000) {
+      if (
+        selectedBudget === "above-30" &&
+        (car.hidePrice || car.startingPrice <= 30000)
+      ) {
         return false;
       }
 
@@ -108,10 +116,20 @@ export function CarsCatalogClient() {
     });
 
     if (sortBy === "price-asc") {
-      return [...list].sort((a, b) => a.startingPrice - b.startingPrice);
+      return [...list].sort((a, b) => {
+        if (Boolean(a.hidePrice) !== Boolean(b.hidePrice)) {
+          return a.hidePrice ? 1 : -1;
+        }
+        return a.startingPrice - b.startingPrice;
+      });
     }
     if (sortBy === "price-desc") {
-      return [...list].sort((a, b) => b.startingPrice - a.startingPrice);
+      return [...list].sort((a, b) => {
+        if (Boolean(a.hidePrice) !== Boolean(b.hidePrice)) {
+          return a.hidePrice ? 1 : -1;
+        }
+        return b.startingPrice - a.startingPrice;
+      });
     }
     return list;
   }, [

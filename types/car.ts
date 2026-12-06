@@ -60,6 +60,7 @@ export interface Car {
   comparisonRows?: CarComparisonRow[];
   gallery?: CarGalleryImage[];
   brochureUrl?: string;
+  hidePrice?: boolean;
   isFeatured: boolean;
 }
 

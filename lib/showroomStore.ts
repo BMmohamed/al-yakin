@@ -207,6 +207,7 @@ function sanitizeState(parsed: Partial<ShowroomState>): ShowroomState {
               }))
             : undefined,
           brochureUrl: sanitizeDocumentUrl(car.brochureUrl),
+          hidePrice: Boolean(car.hidePrice),
           isVisible: car.isVisible ?? true,
         }))
       : DEFAULT_SHOWROOM_STATE.cars;
@@ -548,6 +549,29 @@ export function toggleCarVisibilityInStore(carId: string): boolean {
     void dbUpsertCar(updatedCar, updatedIdx);
   }
   return newVisible;
+}
+
+export function toggleCarHidePriceInStore(carId: string): boolean {
+  const current = getSnapshot();
+  let newHidePrice = false;
+  let updatedCar: AdminCar | null = null;
+  let updatedIdx = 0;
+
+  const cars = current.cars.map((car, idx) => {
+    if (car.id === carId) {
+      newHidePrice = !car.hidePrice;
+      updatedCar = { ...car, hidePrice: newHidePrice };
+      updatedIdx = idx;
+      return updatedCar;
+    }
+    return car;
+  });
+
+  writeState({ ...current, cars });
+  if (updatedCar) {
+    void dbUpsertCar(updatedCar, updatedIdx);
+  }
+  return newHidePrice;
 }
 
 export function setSpotlightCarInStore(carId: string): void {

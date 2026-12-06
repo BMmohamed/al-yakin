@@ -24,6 +24,7 @@ import {
   addCarToStore,
   deleteCarFromStore,
   setSpotlightCarInStore,
+  toggleCarHidePriceInStore,
   toggleCarVisibilityInStore,
   updateCarInStore,
 } from "@/lib/showroomStore";
@@ -73,6 +74,7 @@ interface CarFormState {
   badge: CarBadge;
   hasWarranty: boolean;
   warranty: string;
+  hidePrice: boolean;
   stdEnabled: boolean;
   midEnabled: boolean;
   fullEnabled: boolean;
@@ -99,6 +101,7 @@ const EMPTY_FORM: CarFormState = {
   badge: "موديل 2026",
   hasWarranty: false,
   warranty: "",
+  hidePrice: false,
   stdEnabled: true,
   midEnabled: true,
   fullEnabled: true,
@@ -248,6 +251,7 @@ export function CarsManagementView({
       badge: car.badge,
       hasWarranty: Boolean(car.warranty?.trim()),
       warranty: car.warranty ?? "",
+      hidePrice: Boolean(car.hidePrice),
       stdEnabled: Boolean(stdTrim),
       midEnabled: Boolean(midTrim),
       fullEnabled: Boolean(fullTrim),
@@ -367,6 +371,7 @@ export function CarsManagementView({
         category: form.category,
         startingPrice: minPrice,
         warranty: finalWarranty,
+        hidePrice: form.hidePrice,
         badge: form.badge,
         trims,
         comparisonRows,
@@ -402,6 +407,7 @@ export function CarsManagementView({
       startingPrice: minPrice,
       currency: "دولار",
       warranty: finalWarranty,
+      hidePrice: form.hidePrice,
       badge: form.badge,
       trims,
       comparisonRows,
@@ -728,13 +734,27 @@ export function CarsManagementView({
 
           {/* Flexible Trim Pricing & Features */}
           <div className="p-4 rounded-xl bg-surface border border-border-subtle space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-navy-900">
-                الفئات المتوفرة وأسعارها (اختر الفئات الموجودة فقط)
-              </h3>
-              <span className="text-[11px] text-[#44474E] font-semibold">
-                يمكنك إلغاء تحديد أي فئة غير متوفرة لهذه السيارة
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-navy-900">
+                  الفئات المتوفرة وأسعارها (اختر الفئات الموجودة فقط)
+                </h3>
+                <span className="text-[11px] text-[#44474E] font-semibold">
+                  يمكنك إلغاء تحديد أي فئة غير متوفرة لهذه السيارة
+                </span>
+              </div>
+
+              <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-gold-500/50 text-xs font-extrabold text-navy-900 cursor-pointer shadow-xs">
+                <input
+                  type="checkbox"
+                  checked={form.hidePrice}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, hidePrice: e.target.checked }))
+                  }
+                  className="w-4 h-4 accent-navy-900 rounded cursor-pointer"
+                />
+                <span>إخفاء السعر (عرض «اطلب السعر» عبر واتساب)</span>
+              </label>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -764,19 +784,19 @@ export function CarsManagementView({
 
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-bold text-navy-900">
-                    سعر ستاندر ($)
+                    {form.hidePrice ? "سعر ستاندر (مخفي)" : "سعر ستاندر ($)"}
                   </span>
                   <input
                     type="number"
-                    required={form.stdEnabled}
-                    disabled={!form.stdEnabled}
+                    required={form.stdEnabled && !form.hidePrice}
+                    disabled={!form.stdEnabled || form.hidePrice}
                     min={1000}
-                    value={form.stdPrice}
+                    value={form.hidePrice ? "" : form.stdPrice}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, stdPrice: e.target.value }))
                     }
-                    placeholder="24500"
-                    className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
+                    placeholder={form.hidePrice ? "مخفي — اطلب السعر" : "24500"}
+                    className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed disabled:opacity-60"
                   />
                 </label>
               </div>
@@ -807,19 +827,19 @@ export function CarsManagementView({
 
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-bold text-navy-900">
-                    سعر نص فل ($)
+                    {form.hidePrice ? "سعر نص فل (مخفي)" : "سعر نص فل ($)"}
                   </span>
                   <input
                     type="number"
-                    required={form.midEnabled}
-                    disabled={!form.midEnabled}
+                    required={form.midEnabled && !form.hidePrice}
+                    disabled={!form.midEnabled || form.hidePrice}
                     min={1000}
-                    value={form.midPrice}
+                    value={form.hidePrice ? "" : form.midPrice}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, midPrice: e.target.value }))
                     }
-                    placeholder="26900"
-                    className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
+                    placeholder={form.hidePrice ? "مخفي — اطلب السعر" : "26900"}
+                    className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed disabled:opacity-60"
                   />
                 </label>
               </div>
@@ -850,19 +870,19 @@ export function CarsManagementView({
 
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-bold text-navy-900">
-                    سعر فل كامل ($)
+                    {form.hidePrice ? "سعر فل كامل (مخفي)" : "سعر فل كامل ($)"}
                   </span>
                   <input
                     type="number"
-                    required={form.fullEnabled}
-                    disabled={!form.fullEnabled}
+                    required={form.fullEnabled && !form.hidePrice}
+                    disabled={!form.fullEnabled || form.hidePrice}
                     min={1000}
-                    value={form.fullPrice}
+                    value={form.hidePrice ? "" : form.fullPrice}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, fullPrice: e.target.value }))
                     }
-                    placeholder="29200"
-                    className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
+                    placeholder={form.hidePrice ? "مخفي — اطلب السعر" : "29200"}
+                    className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed disabled:opacity-60"
                   />
                 </label>
               </div>
@@ -1193,16 +1213,38 @@ export function CarsManagementView({
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <div className="flex flex-col">
-                        <span className="font-latin text-sm font-extrabold text-navy-900 tabular-nums">
-                          {car.startingPrice.toLocaleString("en-US")}{" "}
-                          <span className="font-sans text-[11px] font-bold">
-                            {car.currency}
+                      <div className="flex flex-col gap-1 items-start">
+                        {car.hidePrice ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
+                            اطلب السعر (مخفي)
                           </span>
-                        </span>
-                        <span className="font-latin text-[10px] text-[#44474E]">
-                          {car.trims.length} فئات
-                        </span>
+                        ) : (
+                          <span className="font-latin text-sm font-extrabold text-navy-900 tabular-nums">
+                            {car.startingPrice.toLocaleString("en-US")}{" "}
+                            <span className="font-sans text-[11px] font-bold">
+                              {car.currency}
+                            </span>
+                          </span>
+                        )}
+                        <div className="flex items-center gap-2">
+                          <span className="font-latin text-[10px] text-[#44474E]">
+                            {car.trims.length} فئات
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const hidden = toggleCarHidePriceInStore(car.id);
+                              onNotify(
+                                hidden
+                                  ? `تم إخفاء السعر لسيارة "${car.modelAr}" وعرض زر اطلب السعر.`
+                                  : `تم إعادة إظهار السعر لسيارة "${car.modelAr}".`
+                              );
+                            }}
+                            className="text-[10px] font-bold text-gold-600 hover:text-navy-900 underline cursor-pointer"
+                          >
+                            {car.hidePrice ? "إظهار السعر" : "إخفاء السعر"}
+                          </button>
+                        </div>
                       </div>
                     </td>
 

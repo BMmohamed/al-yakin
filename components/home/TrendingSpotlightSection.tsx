@@ -85,7 +85,9 @@ export function TrendingSpotlightSection() {
                     carName: homepage.trendingModelAr,
                     carId: linkedCar?.id,
                     colorAndTrim: "طلب معاينة وتجربة قيادة",
-                    price: linkedCar?.startingPrice,
+                    price: linkedCar?.hidePrice
+                      ? undefined
+                      : linkedCar?.startingPrice,
                     currency: linkedCar?.currency ?? "دولار",
                     source: "السيارة المميزة والتريند",
                   })

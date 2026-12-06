@@ -22,7 +22,10 @@ import {
 } from "@/components/common/Motion";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
-import { getCarInquiryWhatsAppUrl } from "@/lib/whatsapp";
+import {
+  formatCarSpecsSummary,
+  getCarInquiryWhatsAppUrl,
+} from "@/lib/whatsapp";
 
 function AnimatedPrice({
   value,
@@ -109,6 +112,8 @@ export function FlagshipSpotlight() {
     color: selectedColor?.name,
     price: selectedTrim?.price ?? selectedCar.startingPrice,
     currency: selectedCar.currency,
+    hidePrice: selectedCar.hidePrice,
+    specsSummary: formatCarSpecsSummary(selectedCar.specs),
     phone: homepage.whatsappNumber,
   });
 
@@ -207,10 +212,31 @@ export function FlagshipSpotlight() {
                   الفئة المحددة للمقارنة:{" "}
                   <strong className="text-gold-400">{selectedTrim?.name}</strong>
                 </span>
-                <AnimatedPrice
-                  value={selectedTrim?.price ?? selectedCar.startingPrice}
-                  currency={selectedCar.currency}
-                />
+                {selectedCar.hidePrice ? (
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() =>
+                      logInquiryFromSite({
+                        carName: selectedCar.modelAr,
+                        carId: selectedCar.id,
+                        colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
+                        currency: selectedCar.currency,
+                        source: "قسم مقارنة الفئات (طلب سعر)",
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 mt-1 px-3.5 py-1.5 rounded-full bg-gold-500/15 border border-gold-500/45 text-gold-400 hover:bg-gold-500 hover:text-navy-900 text-sm font-extrabold transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 shrink-0" />
+                    <span>تواصل لطلب السعر</span>
+                  </a>
+                ) : (
+                  <AnimatedPrice
+                    value={selectedTrim?.price ?? selectedCar.startingPrice}
+                    currency={selectedCar.currency}
+                  />
+                )}
               </div>
 
               <a
@@ -222,7 +248,9 @@ export function FlagshipSpotlight() {
                     carName: selectedCar.modelAr,
                     carId: selectedCar.id,
                     colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
-                    price: selectedTrim?.price ?? selectedCar.startingPrice,
+                    price: selectedCar.hidePrice
+                      ? undefined
+                      : selectedTrim?.price ?? selectedCar.startingPrice,
                     currency: selectedCar.currency,
                     source: "قسم مقارنة الفئات",
                   })
@@ -230,7 +258,11 @@ export function FlagshipSpotlight() {
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gold-500 text-navy-900 hover:bg-gold-400 font-bold text-xs sm:text-sm transition-colors shrink-0"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>احجز فئة ({selectedTrim?.name})</span>
+                <span>
+                  {selectedCar.hidePrice
+                    ? `اطلب سعر (${selectedTrim?.name})`
+                    : `احجز فئة (${selectedTrim?.name})`}
+                </span>
               </a>
             </div>
 

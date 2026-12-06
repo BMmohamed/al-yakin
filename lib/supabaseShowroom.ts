@@ -64,6 +64,9 @@ interface QuoteDbRow {
 }
 
 function mapRowToAdminCar(row: CarDbRow): AdminCar {
+  const rawSpecs = (row.specs ?? {}) as AdminCar["specs"] & {
+    hidePrice?: boolean;
+  };
   return {
     id: row.id,
     slug: row.slug,
@@ -86,7 +89,14 @@ function mapRowToAdminCar(row: CarDbRow): AdminCar {
           image: sanitizeMediaUrl(c?.image),
         }))
       : [],
-    specs: row.specs,
+    specs: {
+      engine: rawSpecs.engine ?? "",
+      horsepower: rawSpecs.horsepower ?? "",
+      transmission: rawSpecs.transmission ?? "",
+      fuel: rawSpecs.fuel ?? "",
+      driveType: rawSpecs.driveType ?? "",
+    },
+    hidePrice: Boolean(rawSpecs.hidePrice),
     comparisonRows: row.comparison_rows ?? undefined,
     gallery: Array.isArray(row.gallery)
       ? row.gallery.map((g) => ({
@@ -116,7 +126,10 @@ function mapAdminCarToRow(car: AdminCar, sortOrder = 0): CarDbRow {
     badge: car.badge,
     trims: car.trims,
     colors: car.colors,
-    specs: car.specs,
+    specs: {
+      ...car.specs,
+      hidePrice: Boolean(car.hidePrice),
+    } as AdminCar["specs"],
     comparison_rows: car.comparisonRows ?? null,
     gallery: car.gallery ?? null,
     brochure_url: car.brochureUrl ?? null,

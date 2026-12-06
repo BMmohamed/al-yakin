@@ -12,6 +12,8 @@ export interface CarWhatsAppInquiryParams {
   color?: string;
   price?: number;
   currency?: string;
+  hidePrice?: boolean;
+  specsSummary?: string;
   phone?: string;
 }
 
@@ -52,6 +54,21 @@ export function getGeneralInquiryWhatsAppUrl(phone?: string): string {
 }
 
 /**
+ * Builds a concise general specs summary for WhatsApp price inquiries.
+ */
+export function formatCarSpecsSummary(specs?: {
+  engine?: string;
+  horsepower?: string;
+  transmission?: string;
+  fuel?: string;
+}): string {
+  if (!specs) return "";
+  return [specs.engine, specs.horsepower, specs.transmission, specs.fuel]
+    .filter((v) => Boolean(v && v.trim()))
+    .join(" • ");
+}
+
+/**
  * Pre-filled Arabic WhatsApp inquiry for a specific brand-new vehicle, trim, and color.
  */
 export function getCarInquiryWhatsAppUrl({
@@ -62,10 +79,14 @@ export function getCarInquiryWhatsAppUrl({
   color,
   price,
   currency = "دولار",
+  hidePrice = false,
+  specsSummary,
   phone,
 }: CarWhatsAppInquiryParams): string {
   const lines = [
-    "السلام عليكم، أرغب في طلب عرض سعر وتفاصيل الحجز للسيارة الجديدة:",
+    hidePrice
+      ? "السلام عليكم، أرغب في معرفة السعر وتفاصيل التوفر للسيارة:"
+      : "السلام عليكم، أرغب في طلب عرض سعر وتفاصيل الحجز للسيارة الجديدة:",
     `• السيارة: ${brand} ${model} (${year})`,
   ];
 
@@ -77,11 +98,19 @@ export function getCarInquiryWhatsAppUrl({
     lines.push(`• اللون المطلوب: ${color}`);
   }
 
-  if (typeof price === "number" && price > 0) {
+  if (specsSummary?.trim()) {
+    lines.push(`• المواصفات العامة: ${specsSummary.trim()}`);
+  }
+
+  if (!hidePrice && typeof price === "number" && price > 0) {
     lines.push(`• السعر المعلن: ${price.toLocaleString("en-US")} ${currency}`);
   }
 
-  lines.push("يرجى إفادتي بالتوفر الفوري وإجراءات التسليم.");
+  lines.push(
+    hidePrice
+      ? "يرجى تزويدي بالسعر النهائي وإجراءات الحجز والتسليم."
+      : "يرجى إفادتي بالتوفر الفوري وإجراءات التسليم."
+  );
 
   return buildWhatsAppUrl(lines.join("\n"), phone);
 }

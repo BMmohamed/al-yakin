@@ -6,7 +6,10 @@ import Link from "next/link";
 import { ArrowLeftRight, Check, ExternalLink, MessageCircle } from "lucide-react";
 import { FadeUp } from "@/components/common/Motion";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
-import { getCarInquiryWhatsAppUrl } from "@/lib/whatsapp";
+import {
+  formatCarSpecsSummary,
+  getCarInquiryWhatsAppUrl,
+} from "@/lib/whatsapp";
 import { CAR_CATEGORY_LABELS } from "@/types/car";
 
 export function CompareTwoCarsSection() {
@@ -51,6 +54,8 @@ export function CompareTwoCarsSection() {
     color: carA.colors[0]?.name,
     price: priceA,
     currency: carA.currency,
+    hidePrice: carA.hidePrice,
+    specsSummary: formatCarSpecsSummary(carA.specs),
     phone: homepage.whatsappNumber,
   });
 
@@ -62,6 +67,8 @@ export function CompareTwoCarsSection() {
     color: carB.colors[0]?.name,
     price: priceB,
     currency: carB.currency,
+    hidePrice: carB.hidePrice,
+    specsSummary: formatCarSpecsSummary(carB.specs),
     phone: homepage.whatsappNumber,
   });
 
@@ -234,7 +241,7 @@ export function CompareTwoCarsSection() {
                 <th className="p-5 w-1/5 text-xs font-bold text-gold-400 align-top">
                   <div className="space-y-2">
                     <span className="block">المواصفة / الفئة</span>
-                    {priceDiff > 0 && (
+                    {!carA.hidePrice && !carB.hidePrice && priceDiff > 0 && (
                       <span className="inline-block px-2.5 py-1 rounded-md bg-navy-800 border border-gold-500/35 text-[11px] font-semibold text-white/90">
                         فرق السعر:{" "}
                         <span className="font-latin text-gold-400 tabular-nums">
@@ -284,12 +291,24 @@ export function CompareTwoCarsSection() {
                           <span className="text-[11px] text-white/70 block">
                             فئة {slot.trim?.name}
                           </span>
-                          <span className="font-latin text-xl font-extrabold text-gold-400 tabular-nums">
-                            {slot.price.toLocaleString("en-US")}{" "}
-                            <span className="font-sans text-xs font-bold text-white">
-                              {slot.car.currency}
+                          {slot.car.hidePrice ? (
+                            <a
+                              href={slot.car.id === carA.id ? whatsappA : whatsappB}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 mt-1 rounded-full bg-gold-500/20 border border-gold-500/45 text-gold-400 hover:bg-gold-500 hover:text-navy-900 text-[11px] font-bold transition-colors"
+                            >
+                              <MessageCircle className="w-3 h-3 shrink-0" />
+                              <span>اطلب السعر</span>
+                            </a>
+                          ) : (
+                            <span className="font-latin text-xl font-extrabold text-gold-400 tabular-nums">
+                              {slot.price.toLocaleString("en-US")}{" "}
+                              <span className="font-sans text-xs font-bold text-white">
+                                {slot.car.currency}
+                              </span>
                             </span>
-                          </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -354,7 +373,7 @@ export function CompareTwoCarsSection() {
                         carName: carA.modelAr,
                         carId: carA.id,
                         colorAndTrim: `${carA.colors[0]?.name ?? ""} — ${trimA?.name ?? ""}`,
-                        price: priceA,
+                        price: carA.hidePrice ? undefined : priceA,
                         currency: carA.currency,
                         source: "مقارنة سيارتين",
                       })
@@ -362,7 +381,11 @@ export function CompareTwoCarsSection() {
                     className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 text-white border border-gold-500/60 hover:bg-navy-800 text-xs font-bold transition-colors"
                   >
                     <MessageCircle className="w-4 h-4 text-gold-400" />
-                    <span>استفسر عن {carA.modelAr}</span>
+                    <span>
+                      {carA.hidePrice
+                        ? `اطلب سعر ${carA.modelAr}`
+                        : `استفسر عن ${carA.modelAr}`}
+                    </span>
                   </a>
                 </td>
                 <td className="p-4">
@@ -375,7 +398,7 @@ export function CompareTwoCarsSection() {
                         carName: carB.modelAr,
                         carId: carB.id,
                         colorAndTrim: `${carB.colors[0]?.name ?? ""} — ${trimB?.name ?? ""}`,
-                        price: priceB,
+                        price: carB.hidePrice ? undefined : priceB,
                         currency: carB.currency,
                         source: "مقارنة سيارتين",
                       })

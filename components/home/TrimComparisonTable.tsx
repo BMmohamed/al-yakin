@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Check, MessageCircle, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
-import { getCarInquiryWhatsAppUrl } from "@/lib/whatsapp";
+import {
+  formatCarSpecsSummary,
+  getCarInquiryWhatsAppUrl,
+} from "@/lib/whatsapp";
 import type { Car, CarComparisonRow, ComparisonCellValue } from "@/types/car";
 
 interface TrimComparisonTableProps {
@@ -180,12 +183,44 @@ export function TrimComparisonTable({
                       <span className="text-sm sm:text-base font-extrabold text-white">
                         {trim.name}
                       </span>
-                      <span className="font-latin text-base sm:text-lg font-extrabold text-gold-400 tabular-nums">
-                        {trim.price.toLocaleString("en-US")}{" "}
-                        <span className="font-sans text-[11px] font-bold text-white/85">
-                          {car.currency}
+                      {car.hidePrice ? (
+                        <a
+                          href={getCarInquiryWhatsAppUrl({
+                            brand: car.brand,
+                            model: car.model,
+                            year: car.year,
+                            trim: trim.name,
+                            color: selectedColorName ?? car.colors[0]?.name,
+                            currency: car.currency,
+                            hidePrice: true,
+                            specsSummary: formatCarSpecsSummary(car.specs),
+                            phone: homepage.whatsappNumber,
+                          })}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            logInquiryFromSite({
+                              carName: car.modelAr,
+                              carId: car.id,
+                              colorAndTrim: `${selectedColorName ?? car.colors[0]?.name ?? ""} — ${trim.name}`,
+                              currency: car.currency,
+                              source: "جدول مقارنة الفئات (طلب سعر)",
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold-500/15 border border-gold-500/45 text-gold-400 hover:bg-gold-500 hover:text-navy-900 text-[11px] font-bold transition-colors"
+                        >
+                          <MessageCircle className="w-3 h-3 shrink-0" />
+                          <span>اطلب السعر</span>
+                        </a>
+                      ) : (
+                        <span className="font-latin text-base sm:text-lg font-extrabold text-gold-400 tabular-nums">
+                          {trim.price.toLocaleString("en-US")}{" "}
+                          <span className="font-sans text-[11px] font-bold text-white/85">
+                            {car.currency}
+                          </span>
                         </span>
-                      </span>
+                      )}
                     </div>
                   </th>
                 );
@@ -330,6 +365,8 @@ export function TrimComparisonTable({
                   color: chosenColor,
                   price: trim.price,
                   currency: car.currency,
+                  hidePrice: car.hidePrice,
+                  specsSummary: formatCarSpecsSummary(car.specs),
                   phone: homepage.whatsappNumber,
                 });
 
@@ -344,7 +381,7 @@ export function TrimComparisonTable({
                           carName: car.modelAr,
                           carId: car.id,
                           colorAndTrim: `${chosenColor ?? ""} — ${trim.name}`,
-                          price: trim.price,
+                          price: car.hidePrice ? undefined : trim.price,
                           currency: car.currency,
                           source: "جدول مقارنة الفئات",
                         })
@@ -358,7 +395,11 @@ export function TrimComparisonTable({
                       }`}
                     >
                       <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>احجز {trim.name}</span>
+                      <span>
+                        {car.hidePrice
+                          ? `اطلب سعر ${trim.name}`
+                          : `احجز ${trim.name}`}
+                      </span>
                     </a>
                   </td>
                 );
