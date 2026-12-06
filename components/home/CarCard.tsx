@@ -1,12 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import Image from "next/image";
+import { useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  ChevronLeft,
-  ChevronRight,
   Cog,
   Fuel,
   Info,
@@ -14,7 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { EngineIcon, HorseIcon } from "@/components/common/CarSpecIcons";
-import { LUXURY_EASE } from "@/components/common/Motion";
+import { SmoothGalleryStage } from "@/components/common/SmoothGalleryStage";
 import { getCarGalleryImages } from "@/lib/carGallery";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import {
@@ -36,9 +32,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [selectedTrimIdx, setSelectedTrimIdx] = useState(0);
   const [activePhotoIdx, setActivePhotoIdx] = useState<number | null>(null);
-  const touchStartXRef = useRef<number | null>(null);
-  const didSwipeRef = useRef(false);
-  const prefersReducedMotion = useReducedMotion();
+  const [slideDirection, setSlideDirection] = useState(1);
   const { homepage } = useShowroomStore();
 
   const gallery = getCarGalleryImages(car);
@@ -66,6 +60,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
 
   const stepPhoto = (delta: number) => {
     if (gallery.length <= 1) return;
+    setSlideDirection(delta >= 0 ? 1 : -1);
     setActivePhotoIdx((prev) => {
       const base = prev !== null ? prev : resolvedIdx;
       return (base + delta + gallery.length) % gallery.length;
@@ -115,111 +110,50 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
           </span>
         </div>
 
-        {/* Real Vehicle Photo Showcase (Swipeable + Clicks to Car Details Page) */}
+        {/* Real Vehicle Photo Showcase (Smooth Swipeable + Clicks to Car Details Page) */}
         <div className="px-2.5 sm:px-5 pb-2 sm:pb-3">
-          <div
-            className="relative h-28 sm:h-52 w-full rounded-lg sm:rounded-xl overflow-hidden bg-navy-900 border border-border-subtle/50 touch-pan-y"
-            onTouchStart={(e) => {
-              touchStartXRef.current = e.touches[0]?.clientX ?? null;
-              didSwipeRef.current = false;
-            }}
-            onTouchEnd={(e) => {
-              if (touchStartXRef.current === null || gallery.length <= 1) return;
-              const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-              const diff = endX - touchStartXRef.current;
-              touchStartXRef.current = null;
-              if (Math.abs(diff) > 30) {
-                didSwipeRef.current = true;
-                stepPhoto(diff > 0 ? -1 : 1);
-              }
-            }}
+          <SmoothGalleryStage
+            imageKey={displayImage}
+            src={displayImage}
+            alt={`${car.modelAr} - ${selectedColor?.name ?? ""}`}
+            direction={slideDirection}
+            sizes="(max-width: 768px) 50vw, 33vw"
+            canNavigate={gallery.length > 1}
+            onPrev={() => stepPhoto(-1)}
+            onNext={() => stepPhoto(1)}
+            href={`/cars/${car.slug}`}
+            linkAriaLabel={`عرض تفاصيل ${car.modelAr}`}
+            arrowSize="sm"
+            containerClassName="h-28 sm:h-52 w-full rounded-lg sm:rounded-xl bg-navy-900 border border-border-subtle/50"
+            imageClassName="object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
           >
-            <Link
-              href={`/cars/${car.slug}`}
-              onClick={(e) => {
-                if (didSwipeRef.current) {
-                  e.preventDefault();
-                  didSwipeRef.current = false;
-                }
-              }}
-              aria-label={`عرض تفاصيل ${car.modelAr}`}
-              className="block w-full h-full"
-            >
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={displayImage}
-                  initial={prefersReducedMotion ? undefined : { opacity: 0.72 }}
-                  animate={prefersReducedMotion ? undefined : { opacity: 1 }}
-                  exit={prefersReducedMotion ? undefined : { opacity: 0.72 }}
-                  transition={{ duration: 0.22, ease: LUXURY_EASE }}
-                  className="relative w-full h-full"
-                >
-                  <Image
-                    src={displayImage}
-                    alt={`${car.modelAr} - ${selectedColor?.name ?? ""}`}
-                    fill
-                    sizes="(max-width: 768px) 50vw, 33vw"
-                    unoptimized={/^(data:|https?:)/i.test(displayImage)}
-                    className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-                  />
-                </motion.div>
-              </AnimatePresence>
-            </Link>
-
             {/* Subtle dark bottom gradient for badge/dots contrast */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-navy-900/70 to-transparent"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-12 z-10 bg-gradient-to-t from-navy-900/70 to-transparent"
             />
 
             {gallery.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    stepPhoto(-1);
-                  }}
-                  aria-label="الصورة السابقة"
-                  className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-navy-900/75 text-white hover:bg-gold-500 hover:text-navy-900 items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    stepPhoto(1);
-                  }}
-                  aria-label="الصورة التالية"
-                  className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-navy-900/75 text-white hover:bg-gold-500 hover:text-navy-900 items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-
-                <div className="pointer-events-none absolute bottom-1.5 inset-x-0 flex items-center justify-center gap-1">
-                  {gallery.slice(0, 6).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className={`h-1 rounded-full transition-all ${
-                        idx === resolvedIdx
-                          ? "w-3.5 bg-gold-400"
-                          : "w-1 bg-white/60"
-                      }`}
-                    />
-                  ))}
-                </div>
-              </>
+              <div className="pointer-events-none absolute bottom-1.5 inset-x-0 z-10 flex items-center justify-center gap-1">
+                {gallery.slice(0, 6).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`h-1 rounded-full transition-all ${
+                      idx === resolvedIdx
+                        ? "w-3.5 bg-gold-400"
+                        : "w-1 bg-white/60"
+                    }`}
+                  />
+                ))}
+              </div>
             )}
 
             {car.badge?.trim() && (
-              <span className="pointer-events-none absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 px-1.5 sm:px-2.5 py-0.5 rounded-md bg-navy-900/85 backdrop-blur-sm text-[9px] sm:text-[11px] font-bold text-gold-400 border border-gold-500/35">
+              <span className="pointer-events-none absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 z-10 px-1.5 sm:px-2.5 py-0.5 rounded-md bg-navy-900/85 backdrop-blur-sm text-[9px] sm:text-[11px] font-bold text-gold-400 border border-gold-500/35">
                 {car.badge}
               </span>
             )}
-          </div>
+          </SmoothGalleryStage>
         </div>
 
         {/* Model Info, Specs Strip & Interactive Trims + Colors */}

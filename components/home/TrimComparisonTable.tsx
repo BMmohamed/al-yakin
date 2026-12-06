@@ -15,6 +15,7 @@ interface TrimComparisonTableProps {
   activeTrimIdx?: number;
   onSelectTrim?: (idx: number) => void;
   variant?: "dark" | "light";
+  hideWhatsAppCta?: boolean;
 }
 
 function getTrimBadge(idx: number, total: number): string | null {
@@ -48,6 +49,7 @@ export function TrimComparisonTable({
   activeTrimIdx,
   onSelectTrim,
   variant = "dark",
+  hideWhatsAppCta = false,
 }: TrimComparisonTableProps) {
   const [differencesOnly, setDifferencesOnly] = useState(false);
   const { homepage } = useShowroomStore();
@@ -337,7 +339,8 @@ export function TrimComparisonTable({
           </tbody>
 
           {/* Bottom Direct WhatsApp Booking Row Per Trim */}
-          <tfoot>
+          {!hideWhatsAppCta && (
+            <tfoot>
             <tr
               className={
                 isDark
@@ -406,6 +409,7 @@ export function TrimComparisonTable({
               })}
             </tr>
           </tfoot>
+          )}
         </table>
       </div>
     </div>

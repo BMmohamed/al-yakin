@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { EngineIcon, HorseIcon } from "@/components/common/CarSpecIcons";
 import { LUXURY_EASE } from "@/components/common/Motion";
+import { SmoothGalleryStage } from "@/components/common/SmoothGalleryStage";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
 import { getCarGalleryImages } from "@/lib/carGallery";
 import { CAR_CATEGORY_LABELS, type Car } from "@/types/car";
@@ -63,6 +64,7 @@ function CarDetailsModalContent({
   const [selectedTrimIdx, setSelectedTrimIdx] = useState(initialTrimIdx);
   const [selectedColorIdx, setSelectedColorIdx] = useState(initialColorIdx);
   const [activeGalleryIdx, setActiveGalleryIdx] = useState<number | null>(null);
+  const [slideDirection, setSlideDirection] = useState(1);
   const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -93,6 +95,20 @@ function CarDetailsModalContent({
     activeGalleryIdx !== null
       ? gallery[activeGalleryIdx]?.label
       : `خارجية — ${selectedColor?.name ?? ""}`;
+  const resolvedModalIdx =
+    activeGalleryIdx !== null
+      ? activeGalleryIdx
+      : Math.max(
+          0,
+          gallery.findIndex((item) => item.url === displayImage)
+        );
+  const stepModalImage = (delta: number) => {
+    if (gallery.length <= 1) return;
+    setSlideDirection(delta >= 0 ? 1 : -1);
+    setActiveGalleryIdx(
+      (resolvedModalIdx + delta + gallery.length) % gallery.length
+    );
+  };
 
   return (
     <div
@@ -161,29 +177,33 @@ function CarDetailsModalContent({
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* Car Photo */}
                 <div className="lg:col-span-6 space-y-3">
-                  <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-navy-900 border border-border-subtle">
-                    <Image
-                      src={displayImage}
-                      alt={`${car.modelAr} - ${displayCaption ?? ""}`}
-                      fill
-                      sizes="(max-width: 1024px) 100vw, 45vw"
-                      unoptimized={/^(data:|https?:)/i.test(displayImage)}
-                      className="object-cover"
-                    />
-                    <span className="absolute top-3 right-3 px-3 py-1 rounded-full bg-gold-100 text-navy-900 border border-gold-500/50 text-xs font-bold">
+                  <SmoothGalleryStage
+                    imageKey={`${resolvedModalIdx}-${displayImage}`}
+                    src={displayImage}
+                    alt={`${car.modelAr} - ${displayCaption ?? ""}`}
+                    direction={slideDirection}
+                    sizes="(max-width: 1024px) 100vw, 45vw"
+                    canNavigate={gallery.length > 1}
+                    showArrowsAlways
+                    arrowSize="sm"
+                    onPrev={() => stepModalImage(-1)}
+                    onNext={() => stepModalImage(1)}
+                    containerClassName="aspect-[16/10] w-full rounded-xl bg-navy-900 border border-border-subtle"
+                  >
+                    <span className="pointer-events-none absolute top-3 right-3 z-10 px-3 py-1 rounded-full bg-gold-100 text-navy-900 border border-gold-500/50 text-xs font-bold">
                       جديد كلياً - زيرو
                     </span>
                     {car.badge?.trim() && (
-                      <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-navy-900/85 text-gold-400 text-xs font-bold border border-gold-500/35">
+                      <span className="pointer-events-none absolute top-3 left-3 z-10 px-2.5 py-1 rounded-md bg-navy-900/85 text-gold-400 text-xs font-bold border border-gold-500/35">
                         {car.badge}
                       </span>
                     )}
                     {displayCaption && (
-                      <span className="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-navy-900/85 text-white text-[11px] font-semibold border border-gold-500/35">
+                      <span className="pointer-events-none absolute bottom-3 right-3 z-10 px-3 py-1 rounded-full bg-navy-900/85 text-white text-[11px] font-semibold border border-gold-500/35">
                         {displayCaption}
                       </span>
                     )}
-                  </div>
+                  </SmoothGalleryStage>
 
                   {/* Single-Row Gallery Slider */}
                   <div className="space-y-1.5">
@@ -344,25 +364,27 @@ function CarDetailsModalContent({
               </div>
 
               {/* Side-by-Side Trims & Pricing Comparison Table */}
-              <div className="space-y-3 pt-2 border-t border-border-subtle">
-                <div className="flex items-center gap-2">
-                  <Sparkles
-                    className="w-4 h-4 text-gold-600"
-                    aria-hidden="true"
-                  />
-                  <h4 className="text-base font-extrabold text-navy-900">
-                    مقارنة الفئات جنباً إلى جنب
-                  </h4>
-                </div>
+              {car.trims.length > 1 && (
+                <div className="space-y-3 pt-2 border-t border-border-subtle">
+                  <div className="flex items-center gap-2">
+                    <Sparkles
+                      className="w-4 h-4 text-gold-600"
+                      aria-hidden="true"
+                    />
+                    <h4 className="text-base font-extrabold text-navy-900">
+                      مقارنة الفئات جنباً إلى جنب
+                    </h4>
+                  </div>
 
-                <TrimComparisonTable
-                  car={car}
-                  selectedColorName={selectedColor?.name}
-                  activeTrimIdx={selectedTrimIdx}
-                  onSelectTrim={setSelectedTrimIdx}
-                  variant="light"
-                />
-              </div>
+                  <TrimComparisonTable
+                    car={car}
+                    selectedColorName={selectedColor?.name}
+                    activeTrimIdx={selectedTrimIdx}
+                    onSelectTrim={setSelectedTrimIdx}
+                    variant="light"
+                  />
+                </div>
+              )}
             </div>
           </motion.div>
         </div>
