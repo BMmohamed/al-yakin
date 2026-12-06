@@ -9,12 +9,11 @@ import {
   Compass,
   ExternalLink,
   Fuel,
-  Gauge,
   ShieldCheck,
   Sparkles,
   X,
-  Zap,
 } from "lucide-react";
+import { EngineIcon, HorseIcon } from "@/components/common/CarSpecIcons";
 import { LUXURY_EASE } from "@/components/common/Motion";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
 import { getCarGalleryImages } from "@/lib/carGallery";
@@ -174,9 +173,11 @@ function CarDetailsModalContent({
                     <span className="absolute top-3 right-3 px-3 py-1 rounded-full bg-gold-100 text-navy-900 border border-gold-500/50 text-xs font-bold">
                       جديد كلياً - زيرو
                     </span>
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-navy-900/85 text-gold-400 text-xs font-bold border border-gold-500/35">
-                      {car.badge}
-                    </span>
+                    {car.badge?.trim() && (
+                      <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-navy-900/85 text-gold-400 text-xs font-bold border border-gold-500/35">
+                        {car.badge}
+                      </span>
+                    )}
                     {displayCaption && (
                       <span className="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-navy-900/85 text-white text-[11px] font-semibold border border-gold-500/35">
                         {displayCaption}
@@ -294,7 +295,7 @@ function CarDetailsModalContent({
                   <div className="grid grid-cols-2 gap-3">
                     <div className="p-3 rounded-xl bg-surface border border-border-subtle">
                       <div className="flex items-center gap-1.5 text-[11px] text-[#44474E] mb-1">
-                        <Gauge className="w-3.5 h-3.5 text-gold-600" />
+                        <EngineIcon className="w-4 h-4 text-gold-600" />
                         <span>المحرك</span>
                       </div>
                       <p className="font-latin text-xs sm:text-sm font-bold text-navy-900">
@@ -304,7 +305,7 @@ function CarDetailsModalContent({
 
                     <div className="p-3 rounded-xl bg-surface border border-border-subtle">
                       <div className="flex items-center gap-1.5 text-[11px] text-[#44474E] mb-1">
-                        <Zap className="w-3.5 h-3.5 text-gold-600" />
+                        <HorseIcon className="w-4 h-4 text-gold-600" />
                         <span>القوة الحصانية</span>
                       </div>
                       <p className="text-xs sm:text-sm font-bold text-navy-900">

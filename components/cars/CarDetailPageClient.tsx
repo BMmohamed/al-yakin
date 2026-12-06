@@ -10,12 +10,11 @@ import {
   Compass,
   Copy,
   Fuel,
-  Gauge,
   MessageCircle,
   Share2,
   ShieldCheck,
-  Zap,
 } from "lucide-react";
+import { EngineIcon, HorseIcon } from "@/components/common/CarSpecIcons";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
 import { getCarGalleryImages } from "@/lib/carGallery";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
@@ -161,9 +160,11 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
               <span className="absolute top-3.5 right-3.5 px-3 py-1 rounded-full bg-gold-100 text-navy-900 border border-gold-500/50 text-xs font-bold">
                 جديد كلياً - زيرو
               </span>
-              <span className="absolute top-3.5 left-3.5 px-3 py-1 rounded-md bg-navy-900/90 text-gold-400 text-xs font-bold border border-gold-500/35">
-                {car.badge}
-              </span>
+              {car.badge?.trim() && (
+                <span className="absolute top-3.5 left-3.5 px-3 py-1 rounded-md bg-navy-900/90 text-gold-400 text-xs font-bold border border-gold-500/35">
+                  {car.badge}
+                </span>
+              )}
               {activeGalleryItem && (
                 <div className="absolute bottom-3.5 right-3.5 px-3.5 py-1.5 rounded-full bg-navy-900/85 backdrop-blur-sm border border-gold-500/35 text-xs font-semibold text-white">
                   {activeGalleryItem.label}
@@ -365,13 +366,13 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
             {/* Technical Specs Mini Grid */}
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               <div className="p-3 rounded-xl bg-surface border border-border-subtle flex items-center gap-2">
-                <Gauge className="w-4 h-4 text-gold-600 shrink-0" />
+                <EngineIcon className="w-4 h-4 text-gold-600 shrink-0" />
                 <span className="font-latin font-bold text-navy-900 truncate">
                   {car.specs.engine}
                 </span>
               </div>
               <div className="p-3 rounded-xl bg-surface border border-border-subtle flex items-center gap-2">
-                <Zap className="w-4 h-4 text-gold-600 shrink-0" />
+                <HorseIcon className="w-4 h-4 text-gold-600 shrink-0" />
                 <span className="font-bold text-navy-900 truncate">
                   {car.specs.horsepower}
                 </span>

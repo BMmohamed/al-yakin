@@ -1,6 +1,6 @@
 export type CarCategory = "SUV" | "Sedan" | "Luxury" | "Coupe" | "Executive";
 
-export type CarBadge = "وصل حديثاً" | "موديل 2026" | "الأكثر طلباً";
+export type CarBadge = "" | "وصل حديثاً" | "موديل 2026" | "الأكثر طلباً";
 
 export type CarCurrency = "دولار" | "USD" | "$";
 

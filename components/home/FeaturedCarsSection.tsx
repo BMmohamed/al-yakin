@@ -63,7 +63,7 @@ export function FeaturedCarsSection() {
       aria-labelledby="featured-cars-heading"
       className="py-16 lg:py-20 bg-surface"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {/* Section Header with Gold Accent Line */}
         <FadeUp className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8">
           <div className="space-y-2.5">
@@ -168,7 +168,7 @@ export function FeaturedCarsSection() {
         ) : (
           <motion.div
             layout={!prefersReducedMotion}
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch"
+            className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8 items-stretch"
           >
             <AnimatePresence mode="popLayout">
               {visibleCars.map((car) => (

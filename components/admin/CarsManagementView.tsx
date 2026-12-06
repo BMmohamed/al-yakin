@@ -782,7 +782,9 @@ export function CarsManagementView({
             </div>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-bold text-navy-900">الشارة</span>
+              <span className="text-xs font-bold text-navy-900">
+                الشارة (اختياري)
+              </span>
               <select
                 value={form.badge}
                 onChange={(e) =>
@@ -790,6 +792,7 @@ export function CarsManagementView({
                 }
                 className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm py-2.5 px-3 focus:outline-none focus:border-gold-500"
               >
+                <option value="">بدون شارة (إخفاء الشارة)</option>
                 <option value="الأكثر طلباً">الأكثر طلباً</option>
                 <option value="موديل 2026">موديل 2026</option>
                 <option value="وصل حديثاً">وصل حديثاً</option>
@@ -1512,9 +1515,15 @@ export function CarsManagementView({
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-gold-100 text-navy-900 text-[11px] font-bold border border-gold-500/40 whitespace-nowrap">
-                        {car.badge}
-                      </span>
+                      {car.badge?.trim() ? (
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-gold-100 text-navy-900 text-[11px] font-bold border border-gold-500/40 whitespace-nowrap">
+                          {car.badge}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-[#44474E]">
+                          بدون شارة
+                        </span>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-4">
