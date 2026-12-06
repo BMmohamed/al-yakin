@@ -1,9 +1,10 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { ChangeEvent, FormEvent, useState } from "react";
 import Image from "next/image";
-import { Award, MonitorPlay, Save, Star } from "lucide-react";
+import { Award, MonitorPlay, Save, Star, Upload } from "lucide-react";
 import { STUDIO_IMAGE_PRESETS } from "@/components/admin/CarsManagementView";
+import { convertImageFileToWebp } from "@/lib/imageUtils";
 import {
   updateHomepageConfigInStore,
   updateSpotlightCarQuickDetails,
@@ -117,6 +118,32 @@ export function HomepageEditorView({
       trendingCtaText: trendingForm.trendingCtaText.trim(),
     });
     onNotify("تم تحديث قسم السيارة المميزة (التريند) أسفل الماركات.");
+  };
+
+  const handleUploadSectionImage = async (
+    event: ChangeEvent<HTMLInputElement>,
+    target: "hero" | "trending"
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      const { dataUrl, sizeKb, format } = await convertImageFileToWebp(file, {
+        maxWidth: 1400,
+        quality: 0.88,
+      });
+      if (target === "hero") {
+        setHeroForm((p) => ({ ...p, heroImage: dataUrl }));
+      } else {
+        setTrendingForm((p) => ({ ...p, trendingImage: dataUrl }));
+      }
+      onNotify(
+        `تم تحويل الصورة تلقائياً إلى ${format.toUpperCase()} بجودة عالية (${sizeKb} KB).`
+      );
+    } catch {
+      onNotify("تعذر تحويل الصورة؛ يرجى اختيار ملف صورة صالح.");
+    }
   };
 
   const handleSelectSpotlightCar = (carId: string) => {
@@ -305,24 +332,43 @@ export function HomepageEditorView({
             </label>
           </div>
 
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className="text-xs font-bold text-navy-900">
               صورة سيارة البانر الرئيسي
             </span>
-            <select
-              value={heroForm.heroImage}
-              onChange={(e) =>
-                setHeroForm((p) => ({ ...p, heroImage: e.target.value }))
-              }
-              className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm py-2.5 px-3 focus:outline-none focus:border-gold-500"
-            >
-              {STUDIO_IMAGE_PRESETS.map((preset) => (
-                <option key={preset.value} value={preset.value}>
-                  {preset.label}
-                </option>
-              ))}
-            </select>
-          </label>
+            <div className="flex items-center gap-2">
+              <select
+                value={
+                  STUDIO_IMAGE_PRESETS.some((p) => p.value === heroForm.heroImage)
+                    ? heroForm.heroImage
+                    : "custom"
+                }
+                onChange={(e) => {
+                  if (e.target.value !== "custom") {
+                    setHeroForm((p) => ({ ...p, heroImage: e.target.value }));
+                  }
+                }}
+                className="flex-1 rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm py-2.5 px-3 focus:outline-none focus:border-gold-500"
+              >
+                {STUDIO_IMAGE_PRESETS.map((preset) => (
+                  <option key={preset.value} value={preset.value}>
+                    {preset.label}
+                  </option>
+                ))}
+                <option value="custom">صورة مخصصة / مرفوعة (WebP)</option>
+              </select>
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-navy-900 text-gold-400 text-xs font-bold cursor-pointer hover:bg-navy-800 shrink-0">
+                <Upload className="w-3.5 h-3.5" />
+                <span>رفع (WebP)</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => void handleUploadSectionImage(e, "hero")}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
 
           {/* Live Navy Studio Preview */}
           <div className="flex items-center gap-4 p-4 rounded-xl bg-navy-900 text-white border border-gold-500/30">
@@ -618,23 +664,35 @@ export function HomepageEditorView({
             />
           </label>
 
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className="text-xs font-bold text-navy-900">
-              صورة السيارة المميزة (رابط أو اختيار سريع)
+              صورة السيارة المميزة (رفع أو رابط أو اختيار سريع)
             </span>
-            <input
-              type="text"
-              dir="ltr"
-              required
-              value={trendingForm.trendingImage}
-              onChange={(e) =>
-                setTrendingForm((p) => ({
-                  ...p,
-                  trendingImage: e.target.value,
-                }))
-              }
-              className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 font-latin text-xs py-2.5 px-3 focus:outline-none focus:border-gold-500"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                dir="ltr"
+                required
+                value={trendingForm.trendingImage}
+                onChange={(e) =>
+                  setTrendingForm((p) => ({
+                    ...p,
+                    trendingImage: e.target.value,
+                  }))
+                }
+                className="flex-1 rounded-lg bg-surface border border-border-subtle text-navy-900 font-latin text-xs py-2.5 px-3 focus:outline-none focus:border-gold-500"
+              />
+              <label className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-navy-900 text-gold-400 text-xs font-bold cursor-pointer hover:bg-navy-800 shrink-0">
+                <Upload className="w-3.5 h-3.5" />
+                <span>رفع (WebP)</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => void handleUploadSectionImage(e, "trending")}
+                  className="sr-only"
+                />
+              </label>
+            </div>
             <select
               value=""
               onChange={(e) => {
@@ -654,7 +712,7 @@ export function HomepageEditorView({
                 </option>
               ))}
             </select>
-          </label>
+          </div>
 
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-bold text-navy-900">

@@ -22,6 +22,7 @@ import {
   toggleCarVisibilityInStore,
   updateCarInStore,
 } from "@/lib/showroomStore";
+import { convertImageFileToWebp } from "@/lib/imageUtils";
 import type { AdminCar } from "@/types/admin";
 import {
   CAR_CATEGORY_LABELS,
@@ -154,29 +155,23 @@ export function CarsManagementView({
     }));
   };
 
-  const handleUploadImage = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleUploadImage = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new window.Image();
-      img.onload = () => {
-        const maxW = 900;
-        const scale = Math.min(1, maxW / img.width);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressed = canvas.toDataURL("image/jpeg", 0.82);
-        setForm((prev) => ({ ...prev, image: compressed }));
-        onNotify("تم تحميل ومعالجة صورة السيارة بنجاح.");
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const { dataUrl, sizeKb, format } = await convertImageFileToWebp(file, {
+        maxWidth: 1200,
+        quality: 0.86,
+      });
+      setForm((prev) => ({ ...prev, image: dataUrl }));
+      onNotify(
+        `تم تحويل الصورة تلقائياً إلى ${format.toUpperCase()} بجودة عالية (${sizeKb} KB).`
+      );
+    } catch {
+      onNotify("تعذر قراءة أو تحويل الصورة؛ يرجى اختيار صورة صالحة.");
+    }
   };
 
   const startEditCar = (car: AdminCar) => {
@@ -926,11 +921,11 @@ export function CarsManagementView({
                   />
                   <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-navy-900 text-gold-400 text-[11px] font-bold cursor-pointer hover:bg-navy-800 shrink-0">
                     <Upload className="w-3.5 h-3.5" />
-                    <span>رفع</span>
+                    <span>رفع (WebP)</span>
                     <input
                       type="file"
                       accept="image/*"
-                      onChange={handleUploadImage}
+                      onChange={(e) => void handleUploadImage(e)}
                       className="sr-only"
                     />
                   </label>
