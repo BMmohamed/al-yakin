@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   ImagePlus,
+  Plus,
   RotateCcw,
   Save,
   Search,
@@ -90,8 +91,7 @@ interface CarFormState {
   driveType: string;
   image: string;
   gallery: CarGalleryImage[];
-  colorName: string;
-  colorHex: string;
+  colors: { name: string; hex: string; image?: string }[];
 }
 
 const EMPTY_FORM: CarFormState = {
@@ -118,8 +118,7 @@ const EMPTY_FORM: CarFormState = {
   driveType: "دفع أمامي FWD",
   image: "/images/cars/jetour-t2.jpg",
   gallery: [],
-  colorName: "أبيض لؤلؤي",
-  colorHex: "#F8FAFC",
+  colors: [{ name: "أبيض لؤلؤي", hex: "#F8FAFC" }],
 };
 
 interface CarsManagementViewProps {
@@ -362,7 +361,10 @@ export function CarsManagementView({
       transmission: car.specs.transmission,
       fuel: car.specs.fuel,
       driveType: car.specs.driveType,
-      image: car.colors[0]?.image ?? "/images/cars/jetour-t2.jpg",
+      image:
+        car.colors[0]?.image ??
+        car.gallery?.[0]?.url ??
+        "/images/cars/jetour-t2.jpg",
       gallery:
         car.gallery && car.gallery.length > 0
           ? car.gallery
@@ -375,8 +377,11 @@ export function CarsManagementView({
               },
             ]
           : [],
-      colorName: car.colors[0]?.name ?? "أبيض لؤلؤي",
-      colorHex: car.colors[0]?.hex ?? "#F8FAFC",
+      colors: car.colors.map((c) => ({
+        name: c.name,
+        hex: c.hex,
+        image: c.image,
+      })),
     });
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     onNotify(`تم فتح وضع تعديل "${car.modelAr}".`);
@@ -463,27 +468,15 @@ export function CarsManagementView({
       ...form.gallery.filter((g) => g.url !== primaryImageUrl),
     ];
 
-    if (editingCarId) {
-      const existing = cars.find((c) => c.id === editingCarId);
-      const existingColors = existing?.colors ?? [];
-      const updatedColors =
-        existingColors.length > 0
-          ? [
-              {
-                name: form.colorName.trim() || existingColors[0].name,
-                hex: form.colorHex,
-                image: primaryImageUrl,
-              },
-              ...existingColors.slice(1),
-            ]
-          : [
-              {
-                name: form.colorName.trim() || "أبيض لؤلؤي",
-                hex: form.colorHex,
-                image: primaryImageUrl,
-              },
-            ];
+    const finalColors = form.colors
+      .filter((c) => c.name.trim().length > 0)
+      .map((c, idx) => ({
+        name: c.name.trim(),
+        hex: c.hex,
+        image: idx === 0 ? primaryImageUrl : c.image || primaryImageUrl,
+      }));
 
+    if (editingCarId) {
       updateCarInStore(editingCarId, {
         brand: form.brand.trim(),
         brandEn: form.brandEn.trim().toUpperCase(),
@@ -497,7 +490,7 @@ export function CarsManagementView({
         badge: form.badge,
         trims,
         comparisonRows,
-        colors: updatedColors,
+        colors: finalColors,
         gallery: mergedGallery,
         specs: {
           engine: form.engine.trim(),
@@ -534,23 +527,7 @@ export function CarsManagementView({
       badge: form.badge,
       trims,
       comparisonRows,
-      colors: [
-        {
-          name: form.colorName.trim() || "أبيض لؤلؤي",
-          hex: form.colorHex,
-          image: primaryImageUrl,
-        },
-        {
-          name: "أسود أوبسيديان",
-          hex: "#111827",
-          image: primaryImageUrl,
-        },
-        {
-          name: "رمادي ميتاليك",
-          hex: "#64748B",
-          image: primaryImageUrl,
-        },
-      ],
+      colors: finalColors,
       gallery: mergedGallery,
       specs: {
         engine: form.engine.trim(),
@@ -1091,29 +1068,90 @@ export function CarsManagementView({
                 />
               </label>
 
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold text-navy-900">
-                  اللون الأساسي
-                </span>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="color"
-                    value={form.colorHex}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, colorHex: e.target.value }))
+              <div className="col-span-2 sm:col-span-3 flex flex-col gap-2 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-navy-900">
+                    الألوان المتوفرة ({form.colors.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((p) => ({
+                        ...p,
+                        colors: [
+                          ...p.colors,
+                          { name: "أسود ملكي", hex: "#111827" },
+                        ],
+                      }))
                     }
-                    className="h-9 w-10 rounded border border-border-subtle cursor-pointer shrink-0"
-                    aria-label="اختيار درجة اللون"
-                  />
-                  <input
-                    type="text"
-                    value={form.colorName}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, colorName: e.target.value }))
-                    }
-                    className="w-full rounded-lg bg-surface border border-border-subtle text-xs py-2 px-2.5 focus:outline-none focus:border-gold-500"
-                  />
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-navy-900 text-gold-400 text-[11px] font-bold hover:bg-navy-800 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>إضافة لون</span>
+                  </button>
                 </div>
+
+                {form.colors.length === 0 ? (
+                  <p className="text-[11px] text-[#44474E] bg-surface border border-dashed border-border-subtle rounded-lg px-3 py-2">
+                    لا توجد ألوان مضافة حالياً — يمكنك تركها فارغة أو الضغط على
+                    &quot;إضافة لون&quot;.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {form.colors.map((color, idx) => (
+                      <div
+                        key={`color-slot-${idx}`}
+                        className="flex items-center gap-2 p-1.5 rounded-lg bg-surface border border-border-subtle"
+                      >
+                        <input
+                          type="color"
+                          value={color.hex}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              colors: p.colors.map((item, i) =>
+                                i === idx
+                                  ? { ...item, hex: e.target.value }
+                                  : item
+                              ),
+                            }))
+                          }
+                          className="h-8 w-8 rounded border border-border-subtle cursor-pointer shrink-0"
+                          aria-label={`درجة اللون ${idx + 1}`}
+                        />
+                        <input
+                          type="text"
+                          value={color.name}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              colors: p.colors.map((item, i) =>
+                                i === idx
+                                  ? { ...item, name: e.target.value }
+                                  : item
+                              ),
+                            }))
+                          }
+                          placeholder="اسم اللون"
+                          className="flex-1 min-w-0 rounded bg-white border border-border-subtle text-xs py-1.5 px-2 focus:outline-none focus:border-gold-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((p) => ({
+                              ...p,
+                              colors: p.colors.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          aria-label={`حذف اللون ${color.name}`}
+                          className="p-1.5 rounded text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

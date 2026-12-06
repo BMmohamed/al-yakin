@@ -91,7 +91,11 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
                 className="relative w-full h-full"
               >
                 <Image
-                  src={selectedColor?.image ?? "/images/cars/jetour-t2.jpg"}
+                  src={
+                    selectedColor?.image ??
+                    car.gallery?.[0]?.url ??
+                    "/images/cars/jetour-t2.jpg"
+                  }
                   alt={`${car.modelAr} - ${selectedColor?.name ?? ""}`}
                   fill
                   sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"

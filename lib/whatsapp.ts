@@ -80,12 +80,11 @@ export function getCarInquiryWhatsAppUrl({
   price,
   currency = "دولار",
   hidePrice = false,
-  specsSummary,
   phone,
 }: CarWhatsAppInquiryParams): string {
   const lines = [
     hidePrice
-      ? "السلام عليكم، أرغب في معرفة السعر وتفاصيل التوفر للسيارة:"
+      ? "السلام عليكم، أرغب في معرفة سعر السيارة:"
       : "السلام عليكم، أرغب في طلب عرض سعر وتفاصيل الحجز للسيارة الجديدة:",
     `• السيارة: ${brand} ${model} (${year})`,
   ];
@@ -98,17 +97,13 @@ export function getCarInquiryWhatsAppUrl({
     lines.push(`• اللون المطلوب: ${color}`);
   }
 
-  if (specsSummary?.trim()) {
-    lines.push(`• المواصفات العامة: ${specsSummary.trim()}`);
-  }
-
   if (!hidePrice && typeof price === "number" && price > 0) {
     lines.push(`• السعر المعلن: ${price.toLocaleString("en-US")} ${currency}`);
   }
 
   lines.push(
     hidePrice
-      ? "يرجى تزويدي بالسعر النهائي وإجراءات الحجز والتسليم."
+      ? "يرجى تزويدي بالسعر النهائي."
       : "يرجى إفادتي بالتوفر الفوري وإجراءات التسليم."
   );
 
