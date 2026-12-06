@@ -269,13 +269,19 @@ function CarDetailsModalContent({
                 {/* Specs Matrix */}
                 <div className="lg:col-span-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-subtle">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-navy-900 bg-gold-100/80 px-3 py-1.5 rounded-full border border-gold-500/40">
-                      <ShieldCheck
-                        className="w-4 h-4 text-gold-600"
-                        aria-hidden="true"
-                      />
-                      {car.warranty}
-                    </span>
+                    {car.warranty?.trim() ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-navy-900 bg-gold-100/80 px-3 py-1.5 rounded-full border border-gold-500/40">
+                        <ShieldCheck
+                          className="w-4 h-4 text-gold-600"
+                          aria-hidden="true"
+                        />
+                        {car.warranty}
+                      </span>
+                    ) : (
+                      <span className="text-xs font-bold text-[#44474E]">
+                        فحص شامل قبل التسليم
+                      </span>
+                    )}
                     <span className="text-xs font-bold text-[#44474E]">
                       {CAR_CATEGORY_LABELS[car.category]}
                     </span>

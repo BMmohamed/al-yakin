@@ -31,10 +31,10 @@ function buildFallbackRows(car: Car): CarComparisonRow[] {
   );
   return uniqueFeatures.map((feature) => ({
     label: feature,
-    values: [
-      car.trims[0]?.features.includes(feature) ?? false,
-      car.trims[1]?.features.includes(feature) ?? false,
-      car.trims[2]?.features.includes(feature) ?? false,
+    values: car.trims.map((t) => t.features.includes(feature)) as [
+      ComparisonCellValue,
+      ComparisonCellValue,
+      ComparisonCellValue,
     ],
   }));
 }
@@ -56,7 +56,9 @@ export function TrimComparisonTable({
       : buildFallbackRows(car);
 
   const visibleRows = differencesOnly
-    ? allRows.filter((row) => !areAllValuesEqual(row.values))
+    ? allRows.filter((row) =>
+        !areAllValuesEqual(row.values.slice(0, car.trims.length))
+      )
     : allRows;
 
   return (
@@ -240,7 +242,7 @@ export function TrimComparisonTable({
                   </th>
 
                   {/* Trim Values */}
-                  {row.values.map((val, colIdx) => {
+                  {row.values.slice(0, car.trims.length).map((val, colIdx) => {
                     const isSelectedCol = activeTrimIdx === colIdx;
                     return (
                       <td

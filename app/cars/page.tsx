@@ -5,7 +5,7 @@ import { CarsCatalogClient } from "@/components/cars/CarsCatalogClient";
 export const metadata: Metadata = {
   title: "فهرس السيارات الجديدة 2026 | اليقين لتجارة السيارات",
   description:
-    "تصفح جميع السيارات الصينية والهجينة الحديثة في معرض اليقين بحلب – مدينة الباب مع فلاتر البحث حسب الماركة والفئة والميزانية ونوع المحرك.",
+    "تصفح جميع السيارات الحديثة والهجينة في معرض اليقين بحلب – مدينة الباب مع فلاتر البحث حسب الماركة والفئة والميزانية ونوع المحرك.",
 };
 
 export default function CarsCatalogPage() {

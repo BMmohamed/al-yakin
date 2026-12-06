@@ -258,7 +258,7 @@ export function HeroSection() {
                   className="w-4 h-4 text-gold-400"
                   aria-hidden="true"
                 />
-                <span>ضمان الوكيل والصيانة</span>
+                <span>فحص شامل قبل التسليم</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-gold-400" />
@@ -404,7 +404,7 @@ export function HeroSection() {
           initial={prefersReducedMotion ? undefined : { opacity: 0, y: 24 }}
           animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.25, ease: LUXURY_EASE }}
-          aria-label="البحث السريع عن السيارات الصينية الجديدة"
+          aria-label="البحث السريع عن السيارات الحديثة"
           className="bg-surface-card rounded-2xl p-5 sm:p-6 border border-border-subtle shadow-[0_20px_50px_-14px_rgba(11,30,62,0.16)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
         >
           {/* Brand Select */}

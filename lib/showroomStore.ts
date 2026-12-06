@@ -32,11 +32,11 @@ const STORAGE_KEY = "al_yaqeen_showroom_v1";
 const STORE_EVENT = "alyaqeen:showroom-store-updated";
 
 export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
-  heroBadge: "معرض السيارات الصينية الحديثة — موديل 2026",
+  heroBadge: "معرض السيارات الحديثة — موديل 2026",
   heroTitlePrefix: "فخامة الجديد..",
   heroTitleHighlight: "بثقة اليقين",
   heroSubtitle:
-    "نخبة أحدث السيارات الصينية والهجينة الجديدة كلياً في السوق السوري، بضمان معتمد وتجهيزات تقنية فائقة وتسليم فوري.",
+    "نخبة أحدث السيارات الحديثة والهجينة الجديدة كلياً في السوق السوري، بفحص شامل وتجهيزات تقنية فائقة وتسليم فوري.",
   heroCtaText: "تصفح السيارات الجديدة",
   heroImage: "/images/hero-car.png",
   heroCarModelLabel: "GEELY MONJARO 2026",
@@ -48,9 +48,9 @@ export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
   trendingModelEn: "JETOUR T2 4WD XWD",
   trendingModelAr: "جيتور T2 الدفع الرباعي",
   trendingDescription:
-    "السيارة الأكثر طلباً في السوق السوري بفضل تصميمها العصري الجريء، نظام الدفع الرباعي الذكي XWD، محرك 2.0T قوي، ومقصورة فاخرة بشاشات عالية الدقة مع ضمان الوكيل وتسليم فوري.",
+    "السيارة الأكثر طلباً في السوق السوري بفضل تصميمها العصري الجريء، نظام الدفع الرباعي الذكي XWD، محرك 2.0T قوي، ومقصورة فاخرة بشاشات عالية الدقة مع تسليم فوري.",
   trendingImage: "/images/cars/jetour-t2.jpg",
-  trendingStatusPill: "جديد كلياً • ضمان 5 سنوات أو 150,000 كم",
+  trendingStatusPill: "جديد كلياً • تسليم فوري",
   trendingCtaText: "احجز موعداً لتجربة القيادة",
   whatsappNumber: SHOWROOM_WHATSAPP_NUMBER,
   phoneDisplay: SHOWROOM_PHONE_DISPLAY,
@@ -62,12 +62,12 @@ export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
 export const DEFAULT_OFFERS: ShowroomOffer[] = [
   {
     id: "offer-warranty-2026",
-    title: "ضمان شامل حتى 6 سنوات / 200,000 كم",
+    title: "فحص فني شامل وتجهيز مجاني قبل التسليم",
     description:
-      "تغطية ضمان معتمدة على المحرك وناقل الحركة لجميع سيارات جيتور وشيري وإم جي وهافال الجديدة.",
+      "فحص متكامل للأنظمة الميكانيكية والكهربائية وبطاريات الهايبرد لجميع السيارات المتوفرة في المعرض.",
     badgeLabel: "2026",
     status: "نشط",
-    targetNote: "مفعل على 7 سيارات",
+    targetNote: "مفعل على جميع السيارات",
   },
   {
     id: "offer-hybrid-byd",

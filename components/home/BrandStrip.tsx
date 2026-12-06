@@ -248,11 +248,11 @@ export function BrandStrip() {
               id="brands-strip-heading"
               className="text-sm font-bold text-navy-900"
             >
-              أشهر الماركات الصينية المعتمدة في سوريا
+              أبرز الماركات العالمية والحديثة في المعرض
             </h2>
           </div>
           <span className="font-latin text-[11px] font-bold tracking-[0.2em] uppercase text-gold-600">
-            LEADING CHINESE MARQUES • 2026
+            LEADING AUTOMOTIVE MARQUES • 2026
           </span>
         </FadeUp>
 
@@ -260,7 +260,7 @@ export function BrandStrip() {
         <div
           dir="ltr"
           className="marquee-group relative overflow-hidden py-1"
-          aria-label="شريط العلامات الصينية الأكثر انتشاراً في سوريا"
+          aria-label="شريط العلامات التجارية المتوفرة في المعرض"
         >
           <div
             aria-hidden="true"

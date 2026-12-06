@@ -45,7 +45,7 @@ export function buildWhatsAppUrl(
 export function getGeneralInquiryWhatsAppUrl(phone?: string): string {
   const message = [
     "السلام عليكم ورحمة الله وبركاته،",
-    "أرغب في الاستفسار عن السيارات الصينية الجديدة (موديل 2026) المتوفرة لديكم في معرض اليقين لتجارة السيارات.",
+    "أرغب في الاستفسار عن السيارات الحديثة (موديل 2026) المتوفرة لديكم في معرض اليقين لتجارة السيارات.",
   ].join("\n");
 
   return buildWhatsAppUrl(message, phone);

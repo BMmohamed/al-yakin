@@ -63,7 +63,11 @@ interface CarFormState {
   category: CarCategory;
   year: number;
   badge: CarBadge;
+  hasWarranty: boolean;
   warranty: string;
+  stdEnabled: boolean;
+  midEnabled: boolean;
+  fullEnabled: boolean;
   stdPrice: string;
   midPrice: string;
   fullPrice: string;
@@ -88,7 +92,11 @@ const EMPTY_FORM: CarFormState = {
   category: "SUV",
   year: 2026,
   badge: "موديل 2026",
-  warranty: "ضمان 5 سنوات أو 150,000 كم",
+  hasWarranty: false,
+  warranty: "",
+  stdEnabled: true,
+  midEnabled: true,
+  fullEnabled: true,
   stdPrice: "",
   midPrice: "",
   fullPrice: "",
@@ -172,6 +180,14 @@ export function CarsManagementView({
   };
 
   const startEditCar = (car: AdminCar) => {
+    const stdTrim = car.trims.find((t) => t.name === "ستاندر") ?? car.trims[0];
+    const midTrim =
+      car.trims.find((t) => t.name === "نص فل") ??
+      (car.trims.length >= 2 ? car.trims[1] : undefined);
+    const fullTrim =
+      car.trims.find((t) => t.name === "فل كامل") ??
+      (car.trims.length >= 3 ? car.trims[2] : undefined);
+
     setEditingCarId(car.id);
     setForm({
       modelAr: car.modelAr,
@@ -181,13 +197,17 @@ export function CarsManagementView({
       category: car.category,
       year: car.year,
       badge: car.badge,
-      warranty: car.warranty,
-      stdPrice: String(car.trims[0]?.price ?? car.startingPrice),
-      midPrice: String(car.trims[1]?.price ?? car.startingPrice + 2000),
-      fullPrice: String(car.trims[2]?.price ?? car.startingPrice + 4500),
-      stdFeatures: (car.trims[0]?.features ?? []).join("، "),
-      midFeatures: (car.trims[1]?.features ?? []).join("، "),
-      fullFeatures: (car.trims[2]?.features ?? []).join("، "),
+      hasWarranty: Boolean(car.warranty?.trim()),
+      warranty: car.warranty ?? "",
+      stdEnabled: Boolean(stdTrim),
+      midEnabled: Boolean(midTrim),
+      fullEnabled: Boolean(fullTrim),
+      stdPrice: stdTrim ? String(stdTrim.price) : "",
+      midPrice: midTrim ? String(midTrim.price) : "",
+      fullPrice: fullTrim ? String(fullTrim.price) : "",
+      stdFeatures: (stdTrim?.features ?? []).join("، "),
+      midFeatures: (midTrim?.features ?? []).join("، "),
+      fullFeatures: (fullTrim?.features ?? []).join("، "),
       engine: car.specs.engine,
       horsepower: car.specs.horsepower,
       transmission: car.specs.transmission,
@@ -214,27 +234,37 @@ export function CarsManagementView({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const std = Math.max(1000, Number(form.stdPrice) || 20000);
-    const mid = Math.max(std, Number(form.midPrice) || std + 2500);
-    const full = Math.max(mid, Number(form.fullPrice) || mid + 3000);
 
-    const trims = [
-      {
+    const trims: { name: string; price: number; features: string[] }[] = [];
+    if (form.stdEnabled) {
+      trims.push({
         name: "ستاندر",
-        price: std,
+        price: Math.max(1000, Number(form.stdPrice) || 20000),
         features: splitFeatures(form.stdFeatures),
-      },
-      {
+      });
+    }
+    if (form.midEnabled) {
+      trims.push({
         name: "نص فل",
-        price: mid,
+        price: Math.max(1000, Number(form.midPrice) || 23000),
         features: splitFeatures(form.midFeatures),
-      },
-      {
+      });
+    }
+    if (form.fullEnabled) {
+      trims.push({
         name: "فل كامل",
-        price: full,
+        price: Math.max(1000, Number(form.fullPrice) || 26000),
         features: splitFeatures(form.fullFeatures),
-      },
-    ];
+      });
+    }
+
+    if (trims.length === 0) {
+      onNotify("يرجى تفعيل فئة واحدة على الأقل للسيارة.");
+      return;
+    }
+
+    const minPrice = Math.min(...trims.map((t) => t.price));
+    const finalWarranty = form.hasWarranty ? form.warranty.trim() : "";
 
     if (editingCarId) {
       const existing = cars.find((c) => c.id === editingCarId);
@@ -264,8 +294,8 @@ export function CarsManagementView({
         modelAr: form.modelAr.trim(),
         year: Number(form.year) || 2026,
         category: form.category,
-        startingPrice: std,
-        warranty: form.warranty.trim(),
+        startingPrice: minPrice,
+        warranty: finalWarranty,
         badge: form.badge,
         trims,
         colors: updatedColors,
@@ -297,9 +327,9 @@ export function CarsManagementView({
       modelAr: form.modelAr.trim(),
       year: Number(form.year) || 2026,
       category: form.category,
-      startingPrice: std,
+      startingPrice: minPrice,
       currency: "دولار",
-      warranty: form.warranty.trim(),
+      warranty: finalWarranty,
       badge: form.badge,
       trims,
       colors: [
@@ -532,106 +562,211 @@ export function CarsManagementView({
               </select>
             </label>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-bold text-navy-900">
-                الضمان وسنة الصنع
-              </span>
-              <input
-                type="text"
-                value={form.warranty}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, warranty: e.target.value }))
-                }
-                className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm py-2.5 px-3 focus:outline-none focus:border-gold-500"
-              />
-            </label>
+            <div className="flex flex-col gap-1.5">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-navy-900 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.hasWarranty}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      hasWarranty: e.target.checked,
+                      warranty:
+                        e.target.checked && !p.warranty
+                          ? "ضمان 5 سنوات أو 150,000 كم"
+                          : p.warranty,
+                    }))
+                  }
+                  className="w-4 h-4 accent-navy-900 rounded cursor-pointer"
+                />
+                <span>السيارة مشمولة بضمان (اختياري)</span>
+              </label>
+              {form.hasWarranty ? (
+                <input
+                  type="text"
+                  value={form.warranty}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, warranty: e.target.value }))
+                  }
+                  placeholder="مثال: ضمان 5 سنوات أو 150,000 كم"
+                  className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm py-2.5 px-3 focus:outline-none focus:border-gold-500"
+                />
+              ) : (
+                <div className="w-full rounded-lg bg-surface/60 border border-dashed border-border-subtle text-[#44474E] text-xs py-2.5 px-3">
+                  بدون ضمان (فعّل الخيار أعلاه لإضافة ضمان لهذه السيارة)
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* 3-Trim Pricing & Features */}
+          {/* Flexible Trim Pricing & Features */}
           <div className="p-4 rounded-xl bg-surface border border-border-subtle space-y-4">
-            <h3 className="text-sm font-extrabold text-navy-900">
-              أسعار الفئات وميزاتها (بالدولار الأمريكي $)
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-navy-900">
+                الفئات المتوفرة وأسعارها (اختر الفئات الموجودة فقط)
+              </h3>
+              <span className="text-[11px] text-[#44474E] font-semibold">
+                يمكنك إلغاء تحديد أي فئة غير متوفرة لهذه السيارة
+              </span>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-2">
+              {/* Standard Trim */}
+              <div
+                className={`p-3 rounded-xl border transition-opacity space-y-2 ${
+                  form.stdEnabled
+                    ? "bg-white border-border-subtle"
+                    : "bg-surface/40 border-border-subtle/60 opacity-60"
+                }`}
+              >
+                <label className="inline-flex items-center gap-2 text-xs font-extrabold text-navy-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.stdEnabled}
+                    onChange={(e) => {
+                      if (!e.target.checked && !form.midEnabled && !form.fullEnabled) {
+                        onNotify("يجب الإبقاء على فئة واحدة مفعلة على الأقل.");
+                        return;
+                      }
+                      setForm((p) => ({ ...p, stdEnabled: e.target.checked }));
+                    }}
+                    className="w-4 h-4 accent-navy-900 cursor-pointer"
+                  />
+                  <span>تفعيل فئة ستاندر</span>
+                </label>
+
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-bold text-navy-900">
-                    سعر ستاندر ($) *
+                    سعر ستاندر ($)
                   </span>
                   <input
                     type="number"
-                    required
+                    required={form.stdEnabled}
+                    disabled={!form.stdEnabled}
                     min={1000}
                     value={form.stdPrice}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, stdPrice: e.target.value }))
                     }
                     placeholder="24500"
-                    className="w-full rounded-lg bg-white border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500"
+                    className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
                   />
                 </label>
                 <input
                   type="text"
+                  disabled={!form.stdEnabled}
                   value={form.stdFeatures}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, stdFeatures: e.target.value }))
                   }
                   placeholder="ميزات ستاندر مفصولة بفاصلة"
-                  className="w-full rounded-lg bg-white border border-border-subtle text-xs py-2 px-3 focus:outline-none focus:border-gold-500"
+                  className="w-full rounded-lg bg-surface border border-border-subtle text-xs py-2 px-3 focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
                 />
               </div>
 
-              <div className="space-y-2">
+              {/* Mid Trim */}
+              <div
+                className={`p-3 rounded-xl border transition-opacity space-y-2 ${
+                  form.midEnabled
+                    ? "bg-white border-border-subtle"
+                    : "bg-surface/40 border-border-subtle/60 opacity-60"
+                }`}
+              >
+                <label className="inline-flex items-center gap-2 text-xs font-extrabold text-navy-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.midEnabled}
+                    onChange={(e) => {
+                      if (!e.target.checked && !form.stdEnabled && !form.fullEnabled) {
+                        onNotify("يجب الإبقاء على فئة واحدة مفعلة على الأقل.");
+                        return;
+                      }
+                      setForm((p) => ({ ...p, midEnabled: e.target.checked }));
+                    }}
+                    className="w-4 h-4 accent-navy-900 cursor-pointer"
+                  />
+                  <span>تفعيل فئة نص فل</span>
+                </label>
+
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-bold text-navy-900">
                     سعر نص فل ($)
                   </span>
                   <input
                     type="number"
+                    required={form.midEnabled}
+                    disabled={!form.midEnabled}
                     min={1000}
                     value={form.midPrice}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, midPrice: e.target.value }))
                     }
                     placeholder="26900"
-                    className="w-full rounded-lg bg-white border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500"
+                    className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
                   />
                 </label>
                 <input
                   type="text"
+                  disabled={!form.midEnabled}
                   value={form.midFeatures}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, midFeatures: e.target.value }))
                   }
                   placeholder="ميزات نص فل مفصولة بفاصلة"
-                  className="w-full rounded-lg bg-white border border-border-subtle text-xs py-2 px-3 focus:outline-none focus:border-gold-500"
+                  className="w-full rounded-lg bg-surface border border-border-subtle text-xs py-2 px-3 focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
                 />
               </div>
 
-              <div className="space-y-2">
+              {/* Full Trim */}
+              <div
+                className={`p-3 rounded-xl border transition-opacity space-y-2 ${
+                  form.fullEnabled
+                    ? "bg-white border-border-subtle"
+                    : "bg-surface/40 border-border-subtle/60 opacity-60"
+                }`}
+              >
+                <label className="inline-flex items-center gap-2 text-xs font-extrabold text-navy-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.fullEnabled}
+                    onChange={(e) => {
+                      if (!e.target.checked && !form.stdEnabled && !form.midEnabled) {
+                        onNotify("يجب الإبقاء على فئة واحدة مفعلة على الأقل.");
+                        return;
+                      }
+                      setForm((p) => ({ ...p, fullEnabled: e.target.checked }));
+                    }}
+                    className="w-4 h-4 accent-navy-900 cursor-pointer"
+                  />
+                  <span>تفعيل فئة فل كامل</span>
+                </label>
+
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-bold text-navy-900">
                     سعر فل كامل ($)
                   </span>
                   <input
                     type="number"
+                    required={form.fullEnabled}
+                    disabled={!form.fullEnabled}
                     min={1000}
                     value={form.fullPrice}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, fullPrice: e.target.value }))
                     }
                     placeholder="29200"
-                    className="w-full rounded-lg bg-white border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500"
+                    className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
                   />
                 </label>
                 <input
                   type="text"
+                  disabled={!form.fullEnabled}
                   value={form.fullFeatures}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, fullFeatures: e.target.value }))
                   }
                   placeholder="ميزات فل كامل مفصولة بفاصلة"
-                  className="w-full rounded-lg bg-white border border-border-subtle text-xs py-2 px-3 focus:outline-none focus:border-gold-500"
+                  className="w-full rounded-lg bg-surface border border-border-subtle text-xs py-2 px-3 focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
                 />
               </div>
             </div>

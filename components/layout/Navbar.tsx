@@ -198,7 +198,7 @@ export function Navbar() {
                 <div className="px-5 pt-5">
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gold-100/80 border border-gold-500/40 text-navy-900 text-xs font-bold">
                     <ShieldCheck className="w-4 h-4 text-gold-600" aria-hidden="true" />
-                    <span>سيارات جديدة 2026 • ضمان الوكيل</span>
+                    <span>سيارات حديثة 2026 • تسليم فوري</span>
                   </div>
                 </div>
 

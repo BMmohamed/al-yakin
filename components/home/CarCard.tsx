@@ -58,13 +58,19 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
             <span>جديد كلياً - زيرو</span>
           </span>
 
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#44474E]">
-            <ShieldCheck
-              className="w-4 h-4 text-gold-500 shrink-0"
-              aria-hidden="true"
-            />
-            <span className="truncate max-w-[165px]">{car.warranty}</span>
-          </span>
+          {car.warranty?.trim() ? (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#44474E]">
+              <ShieldCheck
+                className="w-4 h-4 text-gold-500 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="truncate max-w-[165px]">{car.warranty}</span>
+            </span>
+          ) : (
+            <span className="font-latin text-xs font-bold text-[#44474E] tabular-nums">
+              {car.year}
+            </span>
+          )}
         </div>
 
         {/* Real Vehicle Photo Showcase */}

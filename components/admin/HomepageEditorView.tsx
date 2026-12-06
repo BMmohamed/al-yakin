@@ -98,7 +98,7 @@ export function HomepageEditorView({
       trendingImage: matched.colors[0]?.image || p.trendingImage,
       trendingStatusPill: `جديد كلياً • ${matched.warranty}`,
       trendingDescription: topFeatures
-        ? `${matched.modelAr} (${matched.year}) — ${topFeatures}، بضمان رسمي وتسليم فوري.`
+        ? `${matched.modelAr} (${matched.year}) — ${topFeatures}، مع فحص شامل وتسليم فوري.`
         : p.trendingDescription,
     }));
   };

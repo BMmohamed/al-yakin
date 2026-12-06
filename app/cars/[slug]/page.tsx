@@ -20,14 +20,15 @@ export async function generateMetadata({
     return {
       title: "تفاصيل السيارة | اليقين لتجارة السيارات",
       description:
-        "استعرض مواصفات وأسعار السيارات الصينية والهجينة الحديثة في معرض اليقين لتجارة السيارات.",
+        "استعرض مواصفات وأسعار أحدث السيارات الحديثة والهجينة في معرض اليقين لتجارة السيارات.",
     };
   }
 
   const title = `${car.modelAr} (${car.year}) | اليقين لتجارة السيارات`;
+  const warrantyPart = car.warranty?.trim() ? ` • ${car.warranty}` : "";
   const description = `${car.brand} ${car.model} موديل ${car.year} — ابتداءً من ${car.startingPrice.toLocaleString(
     "en-US"
-  )} ${car.currency} • ${car.warranty} • ${car.specs.engine} (${car.specs.horsepower}).`;
+  )} ${car.currency}${warrantyPart} • ${car.specs.engine} (${car.specs.horsepower}).`;
   const primaryImage = car.colors[0]?.image ?? "/images/hero-car.png";
 
   return {

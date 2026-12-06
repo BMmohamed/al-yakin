@@ -99,9 +99,9 @@ export function CompareTwoCarsSection() {
         valueB: carB.specs.driveType,
       },
       {
-        label: "الضمان المعتمد",
-        valueA: carA.warranty,
-        valueB: carB.warranty,
+        label: "الضمان",
+        valueA: carA.warranty.trim() || "بدون ضمان",
+        valueB: carB.warranty.trim() || "بدون ضمان",
       },
     ];
 

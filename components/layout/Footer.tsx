@@ -60,12 +60,12 @@ export function Footer() {
             </Link>
 
             <p className="text-sm leading-7 text-white/80 max-w-sm">
-              وجهتك الموثوقة في سوريا لاقتناء أحدث السيارات الصينية والهجينة
+              وجهتك الموثوقة في سوريا لاقتناء أحدث السيارات الحديثة والهجينة
               الجديدة كلياً (موديل{" "}
               <span className="font-latin tabular-nums font-semibold text-gold-400">
                 2026
               </span>
-              ) بأعلى معايير الشفافية والضمان المعتمد.
+              ) بأعلى معايير الشفافية والفحص الشامل.
             </p>
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -73,7 +73,7 @@ export function Footer() {
                 جديد 2026
               </span>
               <span className="px-3 py-1 rounded-full bg-navy-800 border border-gold-500/35 text-xs font-semibold text-white/90">
-                ضمان الوكيل الرسمي
+                فحص شامل قبل التسليم
               </span>
               <span className="px-3 py-1 rounded-full bg-navy-800 border border-gold-500/35 text-xs font-semibold text-white/90">
                 تسليم فوري

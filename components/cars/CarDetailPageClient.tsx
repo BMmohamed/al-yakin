@@ -237,10 +237,12 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
               <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900">
                 {car.modelAr}
               </h1>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#44474E]">
-                <ShieldCheck className="w-4 h-4 text-gold-600" />
-                <span>{car.warranty}</span>
-              </div>
+              {car.warranty?.trim() && (
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#44474E]">
+                  <ShieldCheck className="w-4 h-4 text-gold-600" />
+                  <span>{car.warranty}</span>
+                </div>
+              )}
             </div>
 
             {/* Color Picker */}
@@ -281,7 +283,15 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
               <span className="text-xs font-bold text-navy-900 block">
                 اختر الفئة لمعرفة السعر والتجهيزات
               </span>
-              <div className="grid grid-cols-3 gap-2">
+              <div
+                className={`grid gap-2 ${
+                  car.trims.length === 1
+                    ? "grid-cols-1"
+                    : car.trims.length === 2
+                    ? "grid-cols-2"
+                    : "grid-cols-3"
+                }`}
+              >
                 {car.trims.map((trim, idx) => (
                   <button
                     key={trim.name}
