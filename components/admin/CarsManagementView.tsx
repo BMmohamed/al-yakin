@@ -142,6 +142,10 @@ export function CarsManagementView({
   const [editingCarId, setEditingCarId] = useState<string | null>(null);
   const [isCustomBrand, setIsCustomBrand] = useState(false);
   const [isUploadingImages, setIsUploadingImages] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const [uploadFeedback, setUploadFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -192,6 +196,7 @@ export function CarsManagementView({
     if (files.length === 0) return;
 
     setIsUploadingImages(true);
+    setUploadProgress({ done: 0, total: files.length });
     setUploadFeedback(null);
 
     let successCount = 0;
@@ -199,7 +204,8 @@ export function CarsManagementView({
     let lastError = "";
 
     try {
-      for (const file of files) {
+      for (let idx = 0; idx < files.length; idx += 1) {
+        const file = files[idx];
         try {
           const conv = await convertImageFileToWebp(file, {
             maxWidth: 960,
@@ -233,6 +239,8 @@ export function CarsManagementView({
             err instanceof Error
               ? err.message
               : "تعذر قراءة أو تحويل أحد الملفات.";
+        } finally {
+          setUploadProgress({ done: idx + 1, total: files.length });
         }
       }
 
@@ -250,6 +258,7 @@ export function CarsManagementView({
       onNotify(msg);
     } finally {
       setIsUploadingImages(false);
+      setUploadProgress(null);
     }
   };
 
@@ -1174,7 +1183,11 @@ export function CarsManagementView({
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>
-                        {isUploadingImages ? "جاري الرفع..." : "رفع صور"}
+                        {isUploadingImages && uploadProgress
+                          ? `جاري الرفع (${uploadProgress.done}/${uploadProgress.total})...`
+                          : isUploadingImages
+                          ? "جاري الرفع..."
+                          : "رفع صور"}
                       </span>
                     </button>
                     <input
