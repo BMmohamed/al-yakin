@@ -14,6 +14,7 @@ import {
   Star,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import {
   CarFeaturesMatrixEditor,
@@ -35,6 +36,7 @@ import {
   type CarBadge,
   type CarCategory,
   type CarComparisonRow,
+  type CarGalleryImage,
   type ComparisonCellValue,
 } from "@/types/car";
 
@@ -87,6 +89,7 @@ interface CarFormState {
   fuel: string;
   driveType: string;
   image: string;
+  gallery: CarGalleryImage[];
   colorName: string;
   colorHex: string;
 }
@@ -114,6 +117,7 @@ const EMPTY_FORM: CarFormState = {
   fuel: "بنزين",
   driveType: "دفع أمامي FWD",
   image: "/images/cars/jetour-t2.jpg",
+  gallery: [],
   colorName: "أبيض لؤلؤي",
   colorHex: "#F8FAFC",
 };
@@ -137,6 +141,7 @@ export function CarsManagementView({
   );
   const [editingCarId, setEditingCarId] = useState<string | null>(null);
   const [isCustomBrand, setIsCustomBrand] = useState(false);
+  const [isUploadingImages, setIsUploadingImages] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [brandFilter, setBrandFilter] = useState("الكل");
   const [visibilityFilter, setVisibilityFilter] = useState<
@@ -176,23 +181,104 @@ export function CarsManagementView({
     }));
   };
 
-  const handleUploadImage = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleUploadImages = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file) return;
+    if (files.length === 0) return;
 
+    setIsUploadingImages(true);
     try {
-      const { dataUrl, sizeKb, format } = await convertImageFileToWebp(file, {
-        maxWidth: 1200,
-        quality: 0.86,
-      });
-      setForm((prev) => ({ ...prev, image: dataUrl }));
-      onNotify(
-        `تم تحويل الصورة تلقائياً إلى ${format.toUpperCase()} بجودة عالية (${sizeKb} KB).`
+      const results = await Promise.allSettled(
+        files.map((file) =>
+          convertImageFileToWebp(file, {
+            maxWidth: 1000,
+            quality: 0.82,
+          }).then((conv) => ({
+            url: conv.dataUrl,
+            sizeKb: conv.sizeKb,
+            label:
+              file.name.replace(/\.[^/.]+$/, "").trim() || "صورة السيارة",
+          }))
+        )
       );
-    } catch {
-      onNotify("تعذر قراءة أو تحويل الصورة؛ يرجى اختيار صورة صالحة.");
+
+      const uploaded: CarGalleryImage[] = [];
+      let totalKb = 0;
+      let failedCount = 0;
+
+      for (const res of results) {
+        if (res.status === "fulfilled") {
+          uploaded.push({
+            url: res.value.url,
+            label: res.value.label,
+            type: "خارجية",
+          });
+          totalKb += res.value.sizeKb;
+        } else {
+          failedCount += 1;
+        }
+      }
+
+      if (uploaded.length === 0) {
+        onNotify("تعذر قراءة أو تحويل الصور المحددة؛ يرجى اختيار صور صالحة.");
+        return;
+      }
+
+      setForm((prev) => {
+        const existingUrls = new Set(prev.gallery.map((g) => g.url));
+        const nextItems = uploaded.filter((u) => !existingUrls.has(u.url));
+        const nextGallery = [...prev.gallery, ...nextItems];
+        const shouldAutoPrimary =
+          prev.gallery.length === 0 &&
+          (prev.image === EMPTY_FORM.image || !prev.image.startsWith("data:"));
+
+        return {
+          ...prev,
+          image: shouldAutoPrimary ? uploaded[0].url : prev.image,
+          gallery: nextGallery,
+        };
+      });
+
+      onNotify(
+        failedCount > 0
+          ? `تم رفع ${uploaded.length} صورة (${totalKb} KB) وتعذر قراءة ${failedCount} ملف.`
+          : `تم رفع وتحويل ${uploaded.length} صورة بنجاح (${totalKb} KB). يمكنك اختيار الصورة الأساسية أدناه.`
+      );
+    } finally {
+      setIsUploadingImages(false);
     }
+  };
+
+  const handleSetPrimaryImage = (url: string) => {
+    setForm((prev) => ({ ...prev, image: url }));
+    onNotify("تم تعيين الصورة كصورة رئيسية لواجهة السيارة.");
+  };
+
+  const handleToggleGalleryType = (idx: number) => {
+    setForm((prev) => ({
+      ...prev,
+      gallery: prev.gallery.map((item, i) =>
+        i === idx
+          ? { ...item, type: item.type === "خارجية" ? "داخلية" : "خارجية" }
+          : item
+      ),
+    }));
+  };
+
+  const handleRemoveGalleryImage = (idx: number) => {
+    setForm((prev) => {
+      const removed = prev.gallery[idx];
+      const nextGallery = prev.gallery.filter((_, i) => i !== idx);
+      const nextPrimary =
+        removed && prev.image === removed.url
+          ? nextGallery[0]?.url ?? EMPTY_FORM.image
+          : prev.image;
+      return {
+        ...prev,
+        image: nextPrimary,
+        gallery: nextGallery,
+      };
+    });
   };
 
   const startEditCar = (car: AdminCar) => {
@@ -264,6 +350,18 @@ export function CarsManagementView({
       fuel: car.specs.fuel,
       driveType: car.specs.driveType,
       image: car.colors[0]?.image ?? "/images/cars/jetour-t2.jpg",
+      gallery:
+        car.gallery && car.gallery.length > 0
+          ? car.gallery
+          : car.colors[0]?.image
+          ? [
+              {
+                url: car.colors[0].image,
+                label: `${car.modelAr} — الواجهة الرئيسية`,
+                type: "خارجية",
+              },
+            ]
+          : [],
       colorName: car.colors[0]?.name ?? "أبيض لؤلؤي",
       colorHex: car.colors[0]?.hex ?? "#F8FAFC",
     });
@@ -341,6 +439,16 @@ export function CarsManagementView({
     const minPrice = Math.min(...trims.map((t) => t.price));
     const finalWarranty = form.hasWarranty ? form.warranty.trim() : "";
 
+    const primaryImageUrl = form.image.trim() || "/images/cars/jetour-t2.jpg";
+    const mergedGallery: CarGalleryImage[] = [
+      {
+        url: primaryImageUrl,
+        label: `${form.modelAr.trim() || "السيارة"} — الصورة الرئيسية`,
+        type: "خارجية",
+      },
+      ...form.gallery.filter((g) => g.url !== primaryImageUrl),
+    ];
+
     if (editingCarId) {
       const existing = cars.find((c) => c.id === editingCarId);
       const existingColors = existing?.colors ?? [];
@@ -350,7 +458,7 @@ export function CarsManagementView({
               {
                 name: form.colorName.trim() || existingColors[0].name,
                 hex: form.colorHex,
-                image: form.image.trim() || existingColors[0].image,
+                image: primaryImageUrl,
               },
               ...existingColors.slice(1),
             ]
@@ -358,7 +466,7 @@ export function CarsManagementView({
               {
                 name: form.colorName.trim() || "أبيض لؤلؤي",
                 hex: form.colorHex,
-                image: form.image.trim() || "/images/cars/jetour-t2.jpg",
+                image: primaryImageUrl,
               },
             ];
 
@@ -376,6 +484,7 @@ export function CarsManagementView({
         trims,
         comparisonRows,
         colors: updatedColors,
+        gallery: mergedGallery,
         specs: {
           engine: form.engine.trim(),
           horsepower: form.horsepower.trim(),
@@ -415,19 +524,20 @@ export function CarsManagementView({
         {
           name: form.colorName.trim() || "أبيض لؤلؤي",
           hex: form.colorHex,
-          image: form.image.trim() || "/images/cars/jetour-t2.jpg",
+          image: primaryImageUrl,
         },
         {
           name: "أسود أوبسيديان",
           hex: "#111827",
-          image: form.image.trim() || "/images/cars/jetour-t2.jpg",
+          image: primaryImageUrl,
         },
         {
           name: "رمادي ميتاليك",
           hex: "#64748B",
-          image: form.image.trim() || "/images/cars/jetour-t2.jpg",
+          image: primaryImageUrl,
         },
       ],
+      gallery: mergedGallery,
       specs: {
         engine: form.engine.trim(),
         horsepower: form.horsepower.trim(),
@@ -993,72 +1103,155 @@ export function CarsManagementView({
               </div>
             </div>
 
-            {/* Image Selector + Local Upload + Live Thumbnail */}
-            <div className="lg:col-span-5 flex flex-col sm:flex-row gap-3 p-3.5 rounded-xl bg-surface border border-border-subtle">
-              <div className="relative w-full sm:w-32 h-24 rounded-lg overflow-hidden bg-navy-900 border border-border-subtle shrink-0">
-                <Image
-                  src={form.image || "/images/cars/jetour-t2.jpg"}
-                  alt="معاينة الصورة"
-                  fill
-                  unoptimized={
-                    form.image.startsWith("data:") ||
-                    form.image.startsWith("http")
-                  }
-                  sizes="140px"
-                  className="object-cover"
-                />
-              </div>
-
-              <div className="flex-1 space-y-2">
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs font-bold text-navy-900">
-                    صورة السيارة (معرض الاستوديو)
-                  </span>
-                  <select
-                    value={
-                      STUDIO_IMAGE_PRESETS.some((i) => i.value === form.image)
-                        ? form.image
-                        : "custom"
+            {/* Image Selector + Multi-Image Upload + Primary Cover Picker */}
+            <div className="lg:col-span-5 flex flex-col gap-3 p-3.5 rounded-xl bg-surface border border-border-subtle">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="relative w-full sm:w-32 h-24 rounded-lg overflow-hidden bg-navy-900 border-2 border-gold-500/70 shrink-0">
+                  <Image
+                    src={form.image || "/images/cars/jetour-t2.jpg"}
+                    alt="الصورة الأساسية للمنشور"
+                    fill
+                    unoptimized={
+                      form.image.startsWith("data:") ||
+                      form.image.startsWith("http")
                     }
-                    onChange={(e) => {
-                      if (e.target.value !== "custom") {
-                        setForm((p) => ({ ...p, image: e.target.value }));
-                      }
-                    }}
-                    className="w-full rounded-lg bg-white border border-border-subtle text-xs py-2 px-2.5 focus:outline-none focus:border-gold-500"
-                  >
-                    {STUDIO_IMAGE_PRESETS.map((preset) => (
-                      <option key={preset.value} value={preset.value}>
-                        {preset.label}
-                      </option>
-                    ))}
-                    <option value="custom">صورة مخصصة / مرفوعة</option>
-                  </select>
-                </label>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={form.image}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, image: e.target.value }))
-                    }
-                    placeholder="/images/cars/..."
-                    className="flex-1 rounded-lg bg-white border border-border-subtle font-latin text-[11px] py-1.5 px-2.5 focus:outline-none focus:border-gold-500"
+                    sizes="140px"
+                    className="object-cover"
                   />
-                  <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-navy-900 text-gold-400 text-[11px] font-bold cursor-pointer hover:bg-navy-800 shrink-0">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>رفع (WebP)</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => void handleUploadImage(e)}
-                      className="sr-only"
-                    />
+                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-navy-900/90 text-[9px] font-bold text-gold-400">
+                    الصورة الأساسية
+                  </span>
+                </div>
+
+                <div className="flex-1 space-y-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-bold text-navy-900">
+                      الصورة الأساسية ورفع صور متعددة
+                    </span>
+                    <select
+                      value={
+                        STUDIO_IMAGE_PRESETS.some((i) => i.value === form.image)
+                          ? form.image
+                          : "custom"
+                      }
+                      onChange={(e) => {
+                        if (e.target.value !== "custom") {
+                          setForm((p) => ({ ...p, image: e.target.value }));
+                        }
+                      }}
+                      className="w-full rounded-lg bg-white border border-border-subtle text-xs py-2 px-2.5 focus:outline-none focus:border-gold-500"
+                    >
+                      {STUDIO_IMAGE_PRESETS.map((preset) => (
+                        <option key={preset.value} value={preset.value}>
+                          {preset.label}
+                        </option>
+                      ))}
+                      <option value="custom">صورة مخصصة / مرفوعة</option>
+                    </select>
                   </label>
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={form.image}
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, image: e.target.value }))
+                      }
+                      placeholder="/images/cars/..."
+                      className="flex-1 rounded-lg bg-white border border-border-subtle font-latin text-[11px] py-1.5 px-2.5 focus:outline-none focus:border-gold-500"
+                    />
+                    <label
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-navy-900 text-gold-400 text-[11px] font-bold cursor-pointer hover:bg-navy-800 shrink-0 ${
+                        isUploadingImages ? "opacity-60 pointer-events-none" : ""
+                      }`}
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>
+                        {isUploadingImages ? "جاري الرفع..." : "رفع صور"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) => void handleUploadImages(e)}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
+
+              {form.gallery.length > 0 && (
+                <div className="pt-2 border-t border-border-subtle space-y-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-navy-900">
+                      الصور المرفوعة ({form.gallery.length}) — اضغط على النجمة
+                      لاختيار الصورة الأساسية:
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    {form.gallery.map((item, idx) => {
+                      const isPrimary = item.url === form.image;
+                      return (
+                        <div
+                          key={`${item.url.slice(0, 48)}-${idx}`}
+                          className={`relative rounded-lg overflow-hidden border-2 bg-white transition-all ${
+                            isPrimary
+                              ? "border-gold-500 ring-2 ring-gold-500/25"
+                              : "border-border-subtle"
+                          }`}
+                        >
+                          <div className="relative aspect-[16/10] w-full bg-navy-900">
+                            <Image
+                              src={item.url}
+                              alt={item.label}
+                              fill
+                              unoptimized={/^(data:|https?:)/i.test(item.url)}
+                              sizes="100px"
+                              className="object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveGalleryImage(idx)}
+                              aria-label="حذف الصورة"
+                              className="absolute top-1 left-1 w-5 h-5 rounded-full bg-navy-900/85 text-white hover:bg-rose-600 flex items-center justify-center cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSetPrimaryImage(item.url)}
+                              title="تعيين كصورة أساسية"
+                              className={`absolute top-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-bold inline-flex items-center gap-0.5 cursor-pointer ${
+                                isPrimary
+                                  ? "bg-gold-500 text-navy-900"
+                                  : "bg-navy-900/85 text-white hover:bg-gold-500 hover:text-navy-900"
+                              }`}
+                            >
+                              <Star
+                                className={`w-2.5 h-2.5 ${
+                                  isPrimary ? "fill-navy-900" : ""
+                                }`}
+                              />
+                              <span>{isPrimary ? "أساسية" : "تعيين"}</span>
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleGalleryType(idx)}
+                            className="w-full py-1 text-[10px] font-bold text-center text-navy-900 bg-white hover:bg-gold-100/60 border-t border-border-subtle cursor-pointer"
+                          >
+                            {item.type}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
