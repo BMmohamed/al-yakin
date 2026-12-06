@@ -266,17 +266,6 @@ export function CarsManagementView({
     onNotify("تم تعيين الصورة كصورة رئيسية لواجهة السيارة.");
   };
 
-  const handleToggleGalleryType = (idx: number) => {
-    setForm((prev) => ({
-      ...prev,
-      gallery: prev.gallery.map((item, i) =>
-        i === idx
-          ? { ...item, type: item.type === "خارجية" ? "داخلية" : "خارجية" }
-          : item
-      ),
-    }));
-  };
-
   const handleRemoveGalleryImage = (idx: number) => {
     setForm((prev) => {
       const removed = prev.gallery[idx];
@@ -1311,14 +1300,6 @@ export function CarsManagementView({
                               <span>{isPrimary ? "أساسية" : "تعيين"}</span>
                             </button>
                           </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleToggleGalleryType(idx)}
-                            className="w-full py-1 text-[10px] font-bold text-center text-navy-900 bg-white hover:bg-gold-100/60 border-t border-border-subtle cursor-pointer"
-                          >
-                            {item.type}
-                          </button>
                         </div>
                       );
                     })}

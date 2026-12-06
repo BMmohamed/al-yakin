@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  ChevronLeft,
+  ChevronRight,
   Cog,
   Fuel,
   Info,
@@ -13,6 +15,7 @@ import {
 } from "lucide-react";
 import { EngineIcon, HorseIcon } from "@/components/common/CarSpecIcons";
 import { LUXURY_EASE } from "@/components/common/Motion";
+import { getCarGalleryImages } from "@/lib/carGallery";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import {
   formatCarSpecsSummary,
@@ -32,12 +35,42 @@ interface CarCardProps {
 export function CarCard({ car, onOpenDetails }: CarCardProps) {
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [selectedTrimIdx, setSelectedTrimIdx] = useState(0);
+  const [activePhotoIdx, setActivePhotoIdx] = useState<number | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
+  const didSwipeRef = useRef(false);
   const prefersReducedMotion = useReducedMotion();
   const { homepage } = useShowroomStore();
 
+  const gallery = getCarGalleryImages(car);
   const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
   const selectedTrim = car.trims[selectedTrimIdx] ?? car.trims[0];
   const displayPrice = selectedTrim?.price ?? car.startingPrice;
+
+  const fallbackImage =
+    selectedColor?.image ??
+    gallery[0]?.url ??
+    "/images/cars/jetour-t2.jpg";
+  const resolvedIdx =
+    activePhotoIdx !== null
+      ? ((activePhotoIdx % Math.max(1, gallery.length)) +
+          Math.max(1, gallery.length)) %
+        Math.max(1, gallery.length)
+      : Math.max(
+          0,
+          gallery.findIndex((item) => item.url === fallbackImage)
+        );
+  const displayImage =
+    activePhotoIdx !== null
+      ? gallery[resolvedIdx]?.url ?? fallbackImage
+      : fallbackImage;
+
+  const stepPhoto = (delta: number) => {
+    if (gallery.length <= 1) return;
+    setActivePhotoIdx((prev) => {
+      const base = prev !== null ? prev : resolvedIdx;
+      return (base + delta + gallery.length) % gallery.length;
+    });
+  };
 
   const whatsappUrl = getCarInquiryWhatsAppUrl({
     brand: car.brand,
@@ -82,54 +115,107 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
           </span>
         </div>
 
-        {/* Real Vehicle Photo Showcase */}
-        <div className="px-2.5 sm:px-5 pb-2.5 sm:pb-4">
-          <div className="relative h-28 sm:h-52 w-full rounded-lg sm:rounded-xl overflow-hidden bg-navy-900 border border-border-subtle/50">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={selectedColor?.image ?? car.id}
-                initial={prefersReducedMotion ? undefined : { opacity: 0.72 }}
-                animate={prefersReducedMotion ? undefined : { opacity: 1 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0.72 }}
-                transition={{ duration: 0.25, ease: LUXURY_EASE }}
-                className="relative w-full h-full"
-              >
-                <Image
-                  src={
-                    selectedColor?.image ??
-                    car.gallery?.[0]?.url ??
-                    "/images/cars/jetour-t2.jpg"
-                  }
-                  alt={`${car.modelAr} - ${selectedColor?.name ?? ""}`}
-                  fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                  unoptimized={/^(data:|https?:)/i.test(
-                    selectedColor?.image ?? ""
-                  )}
-                  className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-                />
-              </motion.div>
-            </AnimatePresence>
+        {/* Real Vehicle Photo Showcase (Swipeable + Clicks to Car Details Page) */}
+        <div className="px-2.5 sm:px-5 pb-2 sm:pb-3">
+          <div
+            className="relative h-28 sm:h-52 w-full rounded-lg sm:rounded-xl overflow-hidden bg-navy-900 border border-border-subtle/50 touch-pan-y"
+            onTouchStart={(e) => {
+              touchStartXRef.current = e.touches[0]?.clientX ?? null;
+              didSwipeRef.current = false;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartXRef.current === null || gallery.length <= 1) return;
+              const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+              const diff = endX - touchStartXRef.current;
+              touchStartXRef.current = null;
+              if (Math.abs(diff) > 30) {
+                didSwipeRef.current = true;
+                stepPhoto(diff > 0 ? -1 : 1);
+              }
+            }}
+          >
+            <Link
+              href={`/cars/${car.slug}`}
+              onClick={(e) => {
+                if (didSwipeRef.current) {
+                  e.preventDefault();
+                  didSwipeRef.current = false;
+                }
+              }}
+              aria-label={`عرض تفاصيل ${car.modelAr}`}
+              className="block w-full h-full"
+            >
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={displayImage}
+                  initial={prefersReducedMotion ? undefined : { opacity: 0.72 }}
+                  animate={prefersReducedMotion ? undefined : { opacity: 1 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0.72 }}
+                  transition={{ duration: 0.22, ease: LUXURY_EASE }}
+                  className="relative w-full h-full"
+                >
+                  <Image
+                    src={displayImage}
+                    alt={`${car.modelAr} - ${selectedColor?.name ?? ""}`}
+                    fill
+                    sizes="(max-width: 768px) 50vw, 33vw"
+                    unoptimized={/^(data:|https?:)/i.test(displayImage)}
+                    className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                  />
+                </motion.div>
+              </AnimatePresence>
+            </Link>
 
-            {/* Subtle dark bottom gradient for badge contrast */}
+            {/* Subtle dark bottom gradient for badge/dots contrast */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-navy-900/70 to-transparent"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-navy-900/70 to-transparent"
             />
 
-            {selectedColor && (
-              <div className="hidden sm:inline-flex absolute bottom-2.5 right-2.5 items-center gap-1.5 px-2.5 py-1 rounded-full bg-navy-900/85 backdrop-blur-sm border border-gold-500/35 text-[11px] font-semibold text-white">
-                <span
-                  className="w-2.5 h-2.5 rounded-full border border-white/60 shrink-0"
-                  style={{ backgroundColor: selectedColor.hex }}
-                  aria-hidden="true"
-                />
-                <span>{selectedColor.name}</span>
-              </div>
+            {gallery.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    stepPhoto(-1);
+                  }}
+                  aria-label="الصورة السابقة"
+                  className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-navy-900/75 text-white hover:bg-gold-500 hover:text-navy-900 items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    stepPhoto(1);
+                  }}
+                  aria-label="الصورة التالية"
+                  className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-navy-900/75 text-white hover:bg-gold-500 hover:text-navy-900 items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                <div className="pointer-events-none absolute bottom-1.5 inset-x-0 flex items-center justify-center gap-1">
+                  {gallery.slice(0, 6).map((_, idx) => (
+                    <span
+                      key={idx}
+                      className={`h-1 rounded-full transition-all ${
+                        idx === resolvedIdx
+                          ? "w-3.5 bg-gold-400"
+                          : "w-1 bg-white/60"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
             )}
 
             {car.badge?.trim() && (
-              <span className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 px-1.5 sm:px-2.5 py-0.5 rounded-md bg-navy-900/85 backdrop-blur-sm text-[9px] sm:text-[11px] font-bold text-gold-400 border border-gold-500/35">
+              <span className="pointer-events-none absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 px-1.5 sm:px-2.5 py-0.5 rounded-md bg-navy-900/85 backdrop-blur-sm text-[9px] sm:text-[11px] font-bold text-gold-400 border border-gold-500/35">
                 {car.badge}
               </span>
             )}
@@ -137,17 +223,9 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
         </div>
 
         {/* Model Info, Specs Strip & Interactive Trims + Colors */}
-        <div className="px-2.5 sm:px-5 flex flex-col gap-2 sm:gap-3">
-          <header>
-            <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-              <p className="font-latin text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gold-600 truncate">
-                {car.brandEn} {car.model} • {car.year}
-              </p>
-              <span className="hidden sm:inline text-[11px] font-semibold text-[#44474E] shrink-0">
-                {CAR_CATEGORY_LABELS[car.category]}
-              </span>
-            </div>
-            <h3 className="text-sm sm:text-lg font-extrabold text-navy-900 mt-0.5 sm:mt-1 leading-snug line-clamp-2">
+        <div className="px-2.5 sm:px-5 flex flex-col gap-1.5 sm:gap-2.5">
+          <header className="flex items-center justify-between gap-2">
+            <h3 className="text-sm sm:text-lg font-extrabold text-navy-900 leading-snug truncate">
               <Link
                 href={`/cars/${car.slug}`}
                 className="hover:text-gold-600 transition-colors"
@@ -155,10 +233,13 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
                 {car.modelAr}
               </Link>
             </h3>
+            <span className="hidden sm:inline text-[11px] font-semibold text-[#44474E] shrink-0">
+              {CAR_CATEGORY_LABELS[car.category]}
+            </span>
           </header>
 
           {/* Compact Technical Specs Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 sm:gap-2 p-2 sm:p-2.5 rounded-lg sm:rounded-xl bg-surface border border-border-subtle/80 text-[10px] sm:text-[11px]">
+          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl bg-surface border border-border-subtle/80 text-[10px] sm:text-[11px]">
             <div className="flex items-center gap-1.5 text-navy-900 min-w-0">
               <EngineIcon
                 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold-600 shrink-0"
@@ -248,7 +329,10 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
                     <button
                       key={color.name}
                       type="button"
-                      onClick={() => setSelectedColorIdx(idx)}
+                      onClick={() => {
+                        setSelectedColorIdx(idx);
+                        setActivePhotoIdx(null);
+                      }}
                       aria-label={color.name}
                       aria-pressed={isActive}
                       title={color.name}

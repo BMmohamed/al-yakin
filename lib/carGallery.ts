@@ -17,6 +17,14 @@ export function getCarGalleryImages(car: Car): CarGalleryImage[] {
 
   if (car.gallery && car.gallery.length > 0) {
     car.gallery.forEach(pushUnique);
+    car.colors.forEach((color) => {
+      pushUnique({
+        url: color.image,
+        label: color.name,
+        type: "خارجية",
+      });
+    });
+    return items;
   }
 
   car.colors.forEach((color) => {

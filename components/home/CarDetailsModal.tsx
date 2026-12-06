@@ -185,10 +185,10 @@ function CarDetailsModalContent({
                     )}
                   </div>
 
-                  {/* Multi-Angle Exterior + Interior Gallery Thumbnails */}
+                  {/* Single-Row Gallery Slider */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] text-[#44474E] font-bold">
-                      <span>صور خارجية وداخلية</span>
+                      <span>معرض الصور ({gallery.length})</span>
                       <Link
                         href={`/cars/${car.slug}`}
                         onClick={onClose}
@@ -198,8 +198,8 @@ function CarDetailsModalContent({
                         <ExternalLink className="w-3 h-3" />
                       </Link>
                     </div>
-                    <div className="grid grid-cols-5 gap-2">
-                      {gallery.slice(0, 5).map((item, idx) => {
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 snap-x">
+                      {gallery.map((item, idx) => {
                         const isSelected =
                           activeGalleryIdx === idx ||
                           (activeGalleryIdx === null &&
@@ -210,7 +210,7 @@ function CarDetailsModalContent({
                             type="button"
                             onClick={() => setActiveGalleryIdx(idx)}
                             title={item.label}
-                            className={`relative aspect-[16/10] rounded-lg overflow-hidden border-2 cursor-pointer transition-all ${
+                            className={`relative w-20 shrink-0 snap-start aspect-[16/10] rounded-lg overflow-hidden border-2 cursor-pointer transition-all ${
                               isSelected
                                 ? "border-gold-500 ring-2 ring-gold-500/25"
                                 : "border-border-subtle opacity-75 hover:opacity-100"
@@ -224,9 +224,6 @@ function CarDetailsModalContent({
                               unoptimized={/^(data:|https?:)/i.test(item.url)}
                               className="object-cover"
                             />
-                            <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-navy-900/85 text-[9px] font-bold text-gold-400">
-                              {item.type}
-                            </span>
                           </button>
                         );
                       })}

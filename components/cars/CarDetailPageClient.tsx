@@ -34,9 +34,6 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
 
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [selectedTrimIdx, setSelectedTrimIdx] = useState(0);
-  const [galleryTab, setGalleryTab] = useState<"الكل" | "خارجية" | "داخلية">(
-    "الكل"
-  );
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -62,12 +59,7 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
   }
 
   const gallery = getCarGalleryImages(car);
-  const filteredGallery =
-    galleryTab === "الكل"
-      ? gallery
-      : gallery.filter((item) => item.type === galleryTab);
-  const activeGalleryItem =
-    filteredGallery[selectedImageIdx] ?? filteredGallery[0] ?? gallery[0];
+  const activeGalleryItem = gallery[selectedImageIdx] ?? gallery[0];
 
   const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
   const selectedTrim = car.trims[selectedTrimIdx] ?? car.trims[0];
@@ -172,61 +164,44 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
               )}
             </div>
 
-            {/* Gallery Tabs + Thumbnails */}
-            <div className="bg-white rounded-2xl p-4 border border-border-subtle space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-navy-900">
-                  معرض الصور (خارجية + داخلية)
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {(["الكل", "خارجية", "داخلية"] as const).map((tab) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => {
-                        setGalleryTab(tab);
-                        setSelectedImageIdx(0);
-                      }}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                        galleryTab === tab
-                          ? "bg-navy-900 text-white"
-                          : "bg-surface text-[#44474E] hover:text-navy-900"
-                      }`}
-                    >
-                      {tab}
-                    </button>
-                  ))}
+            {/* Single-Row Horizontal Gallery Slider */}
+            {gallery.length > 0 && (
+              <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-border-subtle space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-navy-900">
+                    معرض الصور ({gallery.length})
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5 overflow-x-auto pb-1.5 snap-x">
+                  {gallery.map((item, idx) => {
+                    const isActive = idx === selectedImageIdx;
+                    return (
+                      <button
+                        key={`${item.url}-${idx}`}
+                        type="button"
+                        onClick={() => setSelectedImageIdx(idx)}
+                        aria-label={item.label}
+                        className={`relative w-24 sm:w-28 aspect-[16/10] shrink-0 snap-start rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
+                          isActive
+                            ? "border-gold-500 ring-2 ring-gold-500/30"
+                            : "border-border-subtle opacity-75 hover:opacity-100"
+                        }`}
+                      >
+                        <Image
+                          src={item.url}
+                          alt={item.label}
+                          fill
+                          sizes="120px"
+                          unoptimized={/^(data:|https?:)/i.test(item.url)}
+                          className="object-cover"
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5">
-                {filteredGallery.map((item, idx) => {
-                  const isActive = idx === selectedImageIdx;
-                  return (
-                    <button
-                      key={`${item.url}-${idx}`}
-                      type="button"
-                      onClick={() => setSelectedImageIdx(idx)}
-                      aria-label={item.label}
-                      className={`relative aspect-[16/10] rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
-                        isActive
-                          ? "border-gold-500 ring-2 ring-gold-500/30"
-                          : "border-transparent opacity-75 hover:opacity-100"
-                      }`}
-                    >
-                      <Image
-                        src={item.url}
-                        alt={item.label}
-                        fill
-                        sizes="120px"
-                        unoptimized={/^(data:|https?:)/i.test(item.url)}
-                        className="object-cover"
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Left in RTL: Vehicle Info, Color, Trim Selector & Actions */}
@@ -266,7 +241,6 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
                     type="button"
                     onClick={() => {
                       setSelectedColorIdx(idx);
-                      setGalleryTab("الكل");
                       const matchIdx = gallery.findIndex(
                         (g) => g.url === color.image
                       );
