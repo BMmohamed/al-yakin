@@ -158,25 +158,13 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
               canNavigate={gallery.length > 1}
               showArrowsAlways
               arrowSize="md"
+              enablePinchZoom
               onPrev={() => stepGalleryImage(-1)}
               onNext={() => stepGalleryImage(1)}
               containerClassName="aspect-[16/10] w-full rounded-2xl bg-navy-900 border border-border-subtle shadow-lg"
             >
-              <span className="pointer-events-none absolute top-3.5 right-3.5 z-10 px-3.5 py-1.5 rounded-full bg-gold-100 text-navy-900 border border-gold-500/50 text-xs sm:text-sm font-bold">
-                جديد كلياً - زيرو
-              </span>
-              {car.badge?.trim() && (
-                <span className="pointer-events-none absolute top-3.5 left-3.5 z-10 px-3.5 py-1.5 rounded-md bg-navy-900/90 text-gold-400 text-xs sm:text-sm font-bold border border-gold-500/35">
-                  {car.badge}
-                </span>
-              )}
-              {activeGalleryItem && (
-                <div className="pointer-events-none absolute bottom-3.5 right-3.5 z-10 px-4 py-1.5 rounded-full bg-navy-900/85 backdrop-blur-sm border border-gold-500/35 text-xs sm:text-sm font-semibold text-white">
-                  {activeGalleryItem.label}
-                </div>
-              )}
               {gallery.length > 1 && (
-                <div className="pointer-events-none absolute bottom-3.5 left-3.5 z-10 px-3 py-1 rounded-full bg-navy-900/85 backdrop-blur-sm border border-gold-500/35 font-latin text-xs font-bold text-gold-400 tabular-nums">
+                <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full bg-navy-900/80 backdrop-blur-sm border border-white/15 font-latin text-[10px] font-bold text-white/95 tabular-nums">
                   {safeImageIdx + 1} / {gallery.length}
                 </div>
               )}
