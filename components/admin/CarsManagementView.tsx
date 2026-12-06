@@ -1180,7 +1180,7 @@ export function CarsManagementView({
                     <input
                       ref={imageUploadInputRef}
                       type="file"
-                      accept="image/*"
+                      accept="image/*,.heic,.heif"
                       multiple
                       onChange={(e) => void handleUploadImages(e)}
                       className="hidden"

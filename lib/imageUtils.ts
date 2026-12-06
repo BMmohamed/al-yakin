@@ -9,10 +9,10 @@ const SAFE_RASTER_EXT_RE = /\.(png|jpe?g|webp|avif|gif|bmp|jfif)$/i;
 const HEIC_RE = /\.(heic|heif)$/i;
 
 /**
- * Converts any browser-readable image file (PNG, JPG, JPEG, GIF, AVIF, WEBP, etc.)
+ * Converts any browser-readable image file (including iPhone HEIC/HEIF, PNG, JPG, GIF, AVIF, WEBP)
  * into an optimized WebP data URL while preserving visual quality and transparency.
  */
-export function convertImageFileToWebp(
+export async function convertImageFileToWebp(
   file: File,
   options: { maxWidth?: number; quality?: number } = {}
 ): Promise<WebpConversionResult> {
@@ -23,26 +23,29 @@ export function convertImageFileToWebp(
     file.type === "image/heif" ||
     HEIC_RE.test(fileName);
 
-  if (isHeic) {
-    return Promise.reject(
-      new Error("صيغة HEIC غير مدعومة في المتصفح؛ يرجى اختيار JPG أو PNG.")
-    );
-  }
-
-  const isAllowedType = file.type
+  const isAllowedType = isHeic
+    ? true
+    : file.type
     ? file.type.startsWith("image/") && !isSvg
     : SAFE_RASTER_EXT_RE.test(fileName);
 
   if (!isAllowedType || isSvg) {
-    return Promise.reject(
-      new Error("يرجى اختيار ملف صورة قياسي (JPG, PNG, WEBP, AVIF) فقط.")
-    );
+    throw new Error("يرجى اختيار ملف صورة قياسي (JPG, PNG, WEBP, HEIC) فقط.");
   }
 
   if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
-    return Promise.reject(
-      new Error("حجم الصورة يتجاوز الحد المسموح به (20 ميجابايت).")
-    );
+    throw new Error("حجم الصورة يتجاوز الحد المسموح به (20 ميجابايت).");
+  }
+
+  let sourceBlob: Blob = file;
+  if (isHeic) {
+    const heic2any = (await import("heic2any")).default;
+    const converted = await heic2any({
+      blob: file,
+      toType: "image/jpeg",
+      quality: 0.92,
+    });
+    sourceBlob = Array.isArray(converted) ? converted[0] : converted;
   }
 
   const maxWidth = options.maxWidth ?? 1200;
@@ -112,6 +115,6 @@ export function convertImageFileToWebp(
       img.src = sourceDataUrl;
     };
 
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(sourceBlob);
   });
 }
