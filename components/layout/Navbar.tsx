@@ -5,13 +5,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, Menu, MessageCircle, ShieldCheck, X } from "lucide-react";
+import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import { getGeneralInquiryWhatsAppUrl } from "@/lib/whatsapp";
 
 const NAV_LINKS = [
   { label: "الرئيسية", href: "/#top" },
-  { label: "أحدث الموديلات", href: "/#new-arrivals" },
-  { label: "الماركات", href: "/#brands" },
+  { label: "فهرس السيارات", href: "/cars" },
+  { label: "قارن سيارتين", href: "/#compare-cars" },
   { label: "مقارنة الفئات", href: "/#compare" },
+  { label: "الأسئلة الشائعة", href: "/#faq" },
   { label: "تواصل معنا", href: "/#contact" },
 ] as const;
 
@@ -19,8 +21,9 @@ export function Navbar() {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeHref, setActiveHref] = useState<string>("/#top");
+  const { homepage } = useShowroomStore();
 
-  const whatsappUrl = getGeneralInquiryWhatsAppUrl();
+  const whatsappUrl = getGeneralInquiryWhatsAppUrl(homepage.whatsappNumber);
 
   useEffect(() => {
     const onScroll = () => {
@@ -115,6 +118,13 @@ export function Navbar() {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                logInquiryFromSite({
+                  carName: "استفسار عام عن المخزون",
+                  colorAndTrim: "تواصل عام",
+                  source: "شريط الترويسة",
+                })
+              }
               className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-5 py-2.5 rounded-lg bg-navy-900 text-white border border-gold-500/75 hover:bg-navy-800 hover:border-gold-400 transition-all duration-200 shadow-sm hover:shadow-[0_10px_24px_-10px_rgba(184,155,103,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
             >
               <MessageCircle className="w-4 h-4 text-gold-400 shrink-0" aria-hidden="true" />
@@ -184,11 +194,11 @@ export function Navbar() {
                   </button>
                 </div>
 
-                {/* 0 km Guarantee Pill */}
+                {/* New 2026 Guarantee Pill */}
                 <div className="px-5 pt-5">
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gold-100/80 border border-gold-500/40 text-navy-900 text-xs font-bold">
                     <ShieldCheck className="w-4 h-4 text-gold-600" aria-hidden="true" />
-                    <span>سيارات جديدة أصفار 2026 • ضمان الوكيل</span>
+                    <span>سيارات جديدة 2026 • ضمان الوكيل</span>
                   </div>
                 </div>
 
@@ -235,7 +245,14 @@ export function Navbar() {
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => setIsMobileOpen(false)}
+                  onClick={() => {
+                    logInquiryFromSite({
+                      carName: "استفسار عام عن المخزون",
+                      colorAndTrim: "تواصل عام",
+                      source: "قائمة الجوال",
+                    });
+                    setIsMobileOpen(false);
+                  }}
                   className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-navy-900 text-white border border-gold-500 font-bold text-sm hover:bg-navy-800 transition-colors"
                 >
                   <MessageCircle className="w-5 h-5 text-gold-400" aria-hidden="true" />

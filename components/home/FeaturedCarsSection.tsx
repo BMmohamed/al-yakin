@@ -2,28 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  FadeUp,
-  LUXURY_EASE,
-} from "@/components/common/Motion";
+import { Tag } from "lucide-react";
+import { FadeUp, LUXURY_EASE } from "@/components/common/Motion";
 import { CarCard } from "@/components/home/CarCard";
 import { CarDetailsModal } from "@/components/home/CarDetailsModal";
-import { mockCars } from "@/data/mockCars";
+import { useShowroomStore } from "@/lib/showroomStore";
 import type { Car } from "@/types/car";
 
-const BRAND_TABS = [
-  "الكل",
-  "جيتور",
-  "جيلي",
-  "شانجان",
-  "شيري",
-  "إم جي",
-  "كايي",
-  "بي واي دي",
-  "هافال",
-] as const;
-
 export function FeaturedCarsSection() {
+  const { cars, offers } = useShowroomStore();
   const [selectedBrand, setSelectedBrand] = useState<string>("الكل");
   const [modalState, setModalState] = useState<{
     car: Car | null;
@@ -37,7 +24,6 @@ export function FeaturedCarsSection() {
 
   const prefersReducedMotion = useReducedMotion();
 
-  // Listen for brand clicks coming from BrandStrip
   useEffect(() => {
     const handleBrandSelect = (event: Event) => {
       const customEvent = event as CustomEvent<string>;
@@ -51,14 +37,25 @@ export function FeaturedCarsSection() {
     };
   }, []);
 
-  const orderedCars = [...mockCars].sort(
-    (a, b) => Number(b.isFeatured) - Number(a.isFeatured)
-  );
+  const publishedCars = cars
+    .filter((car) => car.isVisible)
+    .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+
+  const dynamicBrands = [
+    "الكل",
+    ...Array.from(new Set(publishedCars.map((car) => car.brand))),
+  ];
+
+  const activeFilterBrand = dynamicBrands.includes(selectedBrand)
+    ? selectedBrand
+    : "الكل";
 
   const visibleCars =
-    selectedBrand === "الكل"
-      ? orderedCars
-      : orderedCars.filter((car) => car.brand === selectedBrand);
+    activeFilterBrand === "الكل"
+      ? publishedCars
+      : publishedCars.filter((car) => car.brand === activeFilterBrand);
+
+  const activeOffers = offers.filter((offer) => offer.status === "نشط");
 
   return (
     <section
@@ -80,16 +77,41 @@ export function FeaturedCarsSection() {
               id="featured-cars-heading"
               className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-navy-900"
             >
-              سيارات أصفار <span className="font-latin tabular-nums">2026</span>{" "}
+              سيارات حديثة <span className="font-latin tabular-nums">2026</span>{" "}
               جاهزة للتسليم
             </h2>
           </div>
 
           <p className="text-sm sm:text-base text-[#44474E] max-w-md leading-relaxed">
             سيارة من كل ماركة صينية رائدة في السوق السوري بكامل فئاتها ومواصفاتها
-            وأسعارها — جديدة كلياً بعداد أصفار وضمان معتمد.
+            وأسعارها — جديدة كلياً وبضمان معتمد وتسليم فوري.
           </p>
         </FadeUp>
+
+        {/* Active Showroom Offers Strip (Managed from Admin) */}
+        {activeOffers.length > 0 && (
+          <FadeUp className="mb-6">
+            <div className="flex flex-wrap items-center gap-2.5 p-3.5 rounded-2xl bg-white border border-gold-500/35 shadow-sm">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-navy-900 text-gold-400 text-xs font-bold shrink-0">
+                <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>العروض النشطة</span>
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {activeOffers.map((offer) => (
+                  <span
+                    key={offer.id}
+                    className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/80 border border-gold-500/40 text-xs font-bold text-navy-900"
+                  >
+                    <span>{offer.title}</span>
+                    <span className="font-latin text-[10px] px-1.5 py-0.5 rounded bg-navy-900 text-gold-400">
+                      {offer.badgeLabel}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </FadeUp>
+        )}
 
         {/* Interactive Brand Filter Pills */}
         <FadeUp delay={0.05} className="mb-8">
@@ -98,12 +120,12 @@ export function FeaturedCarsSection() {
             role="tablist"
             aria-label="تصفية السيارات حسب الماركة"
           >
-            {BRAND_TABS.map((brand) => {
-              const isActive = selectedBrand === brand;
+            {dynamicBrands.map((brand) => {
+              const isActive = activeFilterBrand === brand;
               const count =
                 brand === "الكل"
-                  ? orderedCars.length
-                  : orderedCars.filter((c) => c.brand === brand).length;
+                  ? publishedCars.length
+                  : publishedCars.filter((c) => c.brand === brand).length;
               return (
                 <button
                   key={brand}
@@ -134,47 +156,58 @@ export function FeaturedCarsSection() {
         </FadeUp>
 
         {/* 3-Column Responsive Grid */}
-        <motion.div
-          layout={!prefersReducedMotion}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch"
-        >
-          <AnimatePresence mode="popLayout">
-            {visibleCars.map((car) => (
-              <motion.div
-                key={car.id}
-                layout={!prefersReducedMotion}
-                initial={
-                  prefersReducedMotion
-                    ? undefined
-                    : { opacity: 0, scale: 0.97, y: 14 }
-                }
-                animate={
-                  prefersReducedMotion
-                    ? undefined
-                    : { opacity: 1, scale: 1, y: 0 }
-                }
-                exit={
-                  prefersReducedMotion
-                    ? undefined
-                    : { opacity: 0, scale: 0.97, y: 10 }
-                }
-                transition={{ duration: 0.3, ease: LUXURY_EASE }}
-                className="h-full"
-              >
-                <CarCard
-                  car={car}
-                  onOpenDetails={(selectedCar, trimIdx, colorIdx) =>
-                    setModalState({
-                      car: selectedCar,
-                      trimIdx,
-                      colorIdx,
-                    })
+        {visibleCars.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-border-subtle p-10 text-center space-y-2">
+            <p className="text-base font-bold text-navy-900">
+              لا توجد سيارات معروضة حالياً ضمن هذا التصنيف
+            </p>
+            <p className="text-sm text-[#44474E]">
+              يمكنك إضافة سيارات جديدة أو تفعيل ظهورها من لوحة التحكم.
+            </p>
+          </div>
+        ) : (
+          <motion.div
+            layout={!prefersReducedMotion}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch"
+          >
+            <AnimatePresence mode="popLayout">
+              {visibleCars.map((car) => (
+                <motion.div
+                  key={car.id}
+                  layout={!prefersReducedMotion}
+                  initial={
+                    prefersReducedMotion
+                      ? undefined
+                      : { opacity: 0, scale: 0.97, y: 14 }
                   }
-                />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+                  animate={
+                    prefersReducedMotion
+                      ? undefined
+                      : { opacity: 1, scale: 1, y: 0 }
+                  }
+                  exit={
+                    prefersReducedMotion
+                      ? undefined
+                      : { opacity: 0, scale: 0.97, y: 10 }
+                  }
+                  transition={{ duration: 0.3, ease: LUXURY_EASE }}
+                  className="h-full"
+                >
+                  <CarCard
+                    car={car}
+                    onOpenDetails={(selectedCar, trimIdx, colorIdx) =>
+                      setModalState({
+                        car: selectedCar,
+                        trimIdx,
+                        colorIdx,
+                      })
+                    }
+                  />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
+        )}
       </div>
 
       {/* Full Specifications & Trims Modal */}

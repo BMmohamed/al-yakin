@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Cog,
@@ -13,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { LUXURY_EASE } from "@/components/common/Motion";
+import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import { getCarInquiryWhatsAppUrl } from "@/lib/whatsapp";
 import { CAR_CATEGORY_LABELS, type Car } from "@/types/car";
 
@@ -29,6 +31,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [selectedTrimIdx, setSelectedTrimIdx] = useState(0);
   const prefersReducedMotion = useReducedMotion();
+  const { homepage } = useShowroomStore();
 
   const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
   const selectedTrim = car.trims[selectedTrimIdx] ?? car.trims[0];
@@ -42,6 +45,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
     color: selectedColor?.name,
     price: displayPrice,
     currency: car.currency,
+    phone: homepage.whatsappNumber,
   });
 
   return (
@@ -51,7 +55,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
         <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-100 text-navy-900 border border-gold-500/45 text-xs font-bold">
             <span className="w-1.5 h-1.5 rounded-full bg-gold-500" />
-            <span>جديد 2026 - أصفار</span>
+            <span>جديد كلياً - زيرو</span>
           </span>
 
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#44474E]">
@@ -80,6 +84,9 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
                   alt={`${car.modelAr} - ${selectedColor?.name ?? ""}`}
                   fill
                   sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                  unoptimized={/^(data:|https?:)/i.test(
+                    selectedColor?.image ?? ""
+                  )}
                   className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
                 />
               </motion.div>
@@ -118,7 +125,12 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
               </span>
             </div>
             <h3 className="text-lg font-extrabold text-navy-900 mt-1">
-              {car.modelAr}
+              <Link
+                href={`/cars/${car.slug}`}
+                className="hover:text-gold-600 transition-colors"
+              >
+                {car.modelAr}
+              </Link>
             </h3>
           </header>
 
@@ -261,6 +273,16 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              logInquiryFromSite({
+                carName: car.modelAr,
+                carId: car.id,
+                colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
+                price: displayPrice,
+                currency: car.currency,
+                source: "بطاقة السيارة",
+              })
+            }
             className={`${
               onOpenDetails ? "" : "col-span-2"
             } inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-navy-900 text-white border border-gold-500/65 hover:bg-navy-800 hover:border-gold-400 font-bold text-xs sm:text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500`}

@@ -21,7 +21,7 @@ import {
   ParallaxSection,
 } from "@/components/common/Motion";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
-import { mockCars } from "@/data/mockCars";
+import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import { getCarInquiryWhatsAppUrl } from "@/lib/whatsapp";
 
 function AnimatedPrice({
@@ -72,19 +72,27 @@ function AnimatedPrice({
 }
 
 export function FlagshipSpotlight() {
-  const [selectedCarIdx, setSelectedCarIdx] = useState(0);
-  const selectedCar = mockCars[selectedCarIdx] ?? mockCars[0];
+  const { cars, homepage } = useShowroomStore();
+  const availableCars = cars.filter((c) => c.isVisible);
+  const poolCars = availableCars.length > 0 ? availableCars : cars;
 
-  const [selectedTrimIdx, setSelectedTrimIdx] = useState(
-    Math.max(0, selectedCar.trims.length - 1)
-  );
+  const [pickedCarId, setPickedCarId] = useState<string | null>(null);
+  const selectedCar =
+    poolCars.find((c) => c.id === (pickedCarId ?? homepage.spotlightCarId)) ??
+    poolCars[0];
+
+  const [pickedTrimIdx, setPickedTrimIdx] = useState<number | null>(null);
+  const selectedTrimIdx =
+    pickedTrimIdx !== null && pickedTrimIdx < selectedCar.trims.length
+      ? pickedTrimIdx
+      : Math.max(0, selectedCar.trims.length - 1);
+
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const prefersReducedMotion = useReducedMotion();
 
-  const handleSelectCar = (idx: number) => {
-    const nextCar = mockCars[idx] ?? mockCars[0];
-    setSelectedCarIdx(idx);
-    setSelectedTrimIdx(Math.max(0, nextCar.trims.length - 1));
+  const handleSelectCar = (carId: string) => {
+    setPickedCarId(carId);
+    setPickedTrimIdx(null);
     setSelectedColorIdx(0);
   };
 
@@ -101,6 +109,7 @@ export function FlagshipSpotlight() {
     color: selectedColor?.name,
     price: selectedTrim?.price ?? selectedCar.startingPrice,
     currency: selectedCar.currency,
+    phone: homepage.whatsappNumber,
   });
 
   return (
@@ -156,15 +165,15 @@ export function FlagshipSpotlight() {
             role="tablist"
             aria-label="اختر السيارة لمقارنة الفئات"
           >
-            {mockCars.map((car, idx) => {
-              const isSelected = idx === selectedCarIdx;
+            {poolCars.map((car) => {
+              const isSelected = car.id === selectedCar.id;
               return (
                 <button
                   key={car.id}
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
-                  onClick={() => handleSelectCar(idx)}
+                  onClick={() => handleSelectCar(car.id)}
                   className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all duration-200 cursor-pointer ${
                     isSelected
                       ? "bg-gold-500 text-navy-900 shadow-sm"
@@ -208,6 +217,16 @@ export function FlagshipSpotlight() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() =>
+                  logInquiryFromSite({
+                    carName: selectedCar.modelAr,
+                    carId: selectedCar.id,
+                    colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
+                    price: selectedTrim?.price ?? selectedCar.startingPrice,
+                    currency: selectedCar.currency,
+                    source: "قسم مقارنة الفئات",
+                  })
+                }
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gold-500 text-navy-900 hover:bg-gold-400 font-bold text-xs sm:text-sm transition-colors shrink-0"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -285,8 +304,9 @@ export function FlagshipSpotlight() {
                   />
                   <span>الحالة</span>
                 </div>
-                <span className="font-latin text-xs sm:text-sm font-bold text-gold-400 tabular-nums block">
-                  2026 (0 KM)
+                <span className="text-xs sm:text-sm font-bold text-gold-400 block">
+                  جديد كلياً (
+                  <span className="font-latin tabular-nums">2026</span>)
                 </span>
               </div>
             </div>
@@ -326,6 +346,9 @@ export function FlagshipSpotlight() {
                         alt={`${selectedCar.modelAr} - ${selectedColor?.name ?? ""}`}
                         fill
                         sizes="(max-width: 1024px) 100vw, 50vw"
+                        unoptimized={/^(data:|https?:)/i.test(
+                          selectedColor?.image ?? ""
+                        )}
                         className="object-cover"
                       />
                     </motion.div>
@@ -356,7 +379,7 @@ export function FlagshipSpotlight() {
             car={selectedCar}
             selectedColorName={selectedColor?.name}
             activeTrimIdx={selectedTrimIdx}
-            onSelectTrim={setSelectedTrimIdx}
+            onSelectTrim={setPickedTrimIdx}
             variant="dark"
           />
         </FadeUp>

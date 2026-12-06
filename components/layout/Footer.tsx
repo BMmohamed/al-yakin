@@ -1,7 +1,21 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import { Camera, Clock, MapPin, MessageCircle, Phone, Share2 } from "lucide-react";
-import { getGeneralInquiryWhatsAppUrl, SHOWROOM_PHONE_DISPLAY } from "@/lib/whatsapp";
+import {
+  Camera,
+  Clock,
+  LayoutDashboard,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Share2,
+} from "lucide-react";
+import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
+import {
+  SHOWROOM_SECONDARY_PHONE_DISPLAY,
+  getGeneralInquiryWhatsAppUrl,
+} from "@/lib/whatsapp";
 
 const QUICK_LINKS = [
   { label: "الرئيسية", href: "/#top" },
@@ -12,7 +26,9 @@ const QUICK_LINKS = [
 ] as const;
 
 export function Footer() {
-  const whatsappUrl = getGeneralInquiryWhatsAppUrl();
+  const { homepage } = useShowroomStore();
+  const whatsappUrl = getGeneralInquiryWhatsAppUrl(homepage.whatsappNumber);
+  const cleanTel = homepage.phoneDisplay.replace(/\s+/g, "");
 
   return (
     <footer
@@ -45,16 +61,16 @@ export function Footer() {
 
             <p className="text-sm leading-7 text-white/80 max-w-sm">
               وجهتك الموثوقة في سوريا لاقتناء أحدث السيارات الصينية والهجينة
-              الجديدة كلياً (أصفار{" "}
+              الجديدة كلياً (موديل{" "}
               <span className="font-latin tabular-nums font-semibold text-gold-400">
-                0
-              </span>{" "}
-              كم) بأعلى معايير الشفافية والضمان المعتمد.
+                2026
+              </span>
+              ) بأعلى معايير الشفافية والضمان المعتمد.
             </p>
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="px-3 py-1 rounded-full bg-navy-800 border border-gold-500/35 text-xs font-semibold text-gold-400">
-                أصفار 2026
+                جديد 2026
               </span>
               <span className="px-3 py-1 rounded-full bg-navy-800 border border-gold-500/35 text-xs font-semibold text-white/90">
                 ضمان الوكيل الرسمي
@@ -80,6 +96,15 @@ export function Footer() {
                   </Link>
                 </li>
               ))}
+              <li className="pt-1">
+                <Link
+                  href="/admin"
+                  className="text-xs text-gold-400/90 hover:text-gold-400 transition-colors duration-200 inline-flex items-center gap-1.5 font-semibold"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>لوحة إدارة المعرض</span>
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -94,33 +119,36 @@ export function Footer() {
                   className="w-4 h-4 text-gold-400 shrink-0 mt-1"
                   aria-hidden="true"
                 />
-                <span className="leading-6">
-                  دمشق — أوتوستراد المزة، صالة اليقين لتجارة السيارات
-                </span>
+                <span className="leading-6">{homepage.showroomAddress}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Clock
                   className="w-4 h-4 text-gold-400 shrink-0 mt-1"
                   aria-hidden="true"
                 />
-                <span className="leading-6">
-                  السبت – الخميس:{" "}
-                  <span className="font-latin tabular-nums">9:00</span> صباحاً –{" "}
-                  <span className="font-latin tabular-nums">10:00</span> مساءً
-                </span>
+                <span className="leading-6">{homepage.workingHours}</span>
               </li>
-              <li className="flex items-center gap-2.5">
+              <li className="flex items-start gap-2.5">
                 <Phone
-                  className="w-4 h-4 text-gold-400 shrink-0"
+                  className="w-4 h-4 text-gold-400 shrink-0 mt-1"
                   aria-hidden="true"
                 />
-                <a
-                  href={`tel:${SHOWROOM_PHONE_DISPLAY.replace(/\s+/g, "")}`}
-                  dir="ltr"
-                  className="font-latin tabular-nums text-white/90 hover:text-gold-400 transition-colors"
-                >
-                  {SHOWROOM_PHONE_DISPLAY}
-                </a>
+                <div className="flex flex-col gap-1">
+                  <a
+                    href={`tel:${cleanTel}`}
+                    dir="ltr"
+                    className="font-latin tabular-nums text-white/90 hover:text-gold-400 transition-colors"
+                  >
+                    {homepage.phoneDisplay}
+                  </a>
+                  <a
+                    href={`tel:${SHOWROOM_SECONDARY_PHONE_DISPLAY.replace(/[^\d+]/g, "")}`}
+                    dir="ltr"
+                    className="font-latin tabular-nums text-white/90 hover:text-gold-400 transition-colors"
+                  >
+                    {SHOWROOM_SECONDARY_PHONE_DISPLAY}
+                  </a>
+                </div>
               </li>
             </ul>
           </div>
@@ -136,6 +164,13 @@ export function Footer() {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                logInquiryFromSite({
+                  carName: "استفسار عام عن المعرض",
+                  colorAndTrim: "تواصل مباشر",
+                  source: "التذييل",
+                })
+              }
               className="inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-lg bg-gold-500 text-navy-900 font-bold text-sm hover:bg-gold-400 transition-colors duration-200 shadow-sm"
             >
               <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -162,13 +197,44 @@ export function Footer() {
                 <Share2 className="w-4 h-4" aria-hidden="true" />
               </a>
               <a
-                href={`tel:${SHOWROOM_PHONE_DISPLAY.replace(/\s+/g, "")}`}
+                href={`tel:${cleanTel}`}
                 aria-label="اتصال هاتفي بالمعرض"
                 className="w-10 h-10 rounded-full bg-navy-800 border border-gold-500/35 flex items-center justify-center text-white/90 hover:border-gold-400 hover:text-gold-400 transition-colors"
               >
                 <Phone className="w-4 h-4" aria-hidden="true" />
               </a>
             </div>
+          </div>
+        </div>
+
+        {/* Interactive Showroom Map (Al-Bab, Aleppo) */}
+        <div className="mt-10 rounded-2xl overflow-hidden border border-gold-500/30 bg-navy-800/60">
+          <div className="px-5 py-3.5 border-b border-gold-500/20 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white">
+              <MapPin className="w-4 h-4 text-gold-400 shrink-0" />
+              <span>موقع صالة اليقين على الخريطة — {homepage.showroomAddress}</span>
+            </div>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                "معرض اليقين لتجارة السيارات، 9GF3+V2J، الباب، حلب، سوريا"
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-bold text-gold-400 hover:text-gold-300 underline underline-offset-4"
+            >
+              فتح الموقع في خرائط غوغل ←
+            </a>
+          </div>
+          <div className="w-full h-56 sm:h-64 bg-navy-900">
+            <iframe
+              title="معرض اليقين لتجارة السيارات، 9GF3+V2J، الباب، حلب، سوريا"
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(
+                "معرض اليقين لتجارة السيارات، 9GF3+V2J، الباب، حلب، سوريا"
+              )}&t=&z=16&ie=UTF8&iwloc=&output=embed`}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              className="w-full h-full border-0"
+            />
           </div>
         </div>
 

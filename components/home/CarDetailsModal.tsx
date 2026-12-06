@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Cog,
   Compass,
+  ExternalLink,
   Fuel,
   Gauge,
   ShieldCheck,
@@ -15,6 +17,7 @@ import {
 } from "lucide-react";
 import { LUXURY_EASE } from "@/components/common/Motion";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
+import { getCarGalleryImages } from "@/lib/carGallery";
 import { CAR_CATEGORY_LABELS, type Car } from "@/types/car";
 
 interface CarDetailsModalProps {
@@ -60,6 +63,7 @@ function CarDetailsModalContent({
 }: CarDetailsModalContentProps) {
   const [selectedTrimIdx, setSelectedTrimIdx] = useState(initialTrimIdx);
   const [selectedColorIdx, setSelectedColorIdx] = useState(initialColorIdx);
+  const [activeGalleryIdx, setActiveGalleryIdx] = useState<number | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -80,6 +84,16 @@ function CarDetailsModalContent({
   }, [onClose]);
 
   const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
+  const gallery = getCarGalleryImages(car);
+  const displayImage =
+    (activeGalleryIdx !== null ? gallery[activeGalleryIdx]?.url : null) ??
+    selectedColor?.image ??
+    car.colors[0]?.image ??
+    "/images/cars/jetour-t2.jpg";
+  const displayCaption =
+    activeGalleryIdx !== null
+      ? gallery[activeGalleryIdx]?.label
+      : `خارجية — ${selectedColor?.name ?? ""}`;
 
   return (
     <div
@@ -150,18 +164,72 @@ function CarDetailsModalContent({
                 <div className="lg:col-span-6 space-y-3">
                   <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-navy-900 border border-border-subtle">
                     <Image
-                      src={selectedColor?.image ?? car.colors[0].image}
-                      alt={`${car.modelAr} - ${selectedColor?.name ?? ""}`}
+                      src={displayImage}
+                      alt={`${car.modelAr} - ${displayCaption ?? ""}`}
                       fill
                       sizes="(max-width: 1024px) 100vw, 45vw"
+                      unoptimized={/^(data:|https?:)/i.test(displayImage)}
                       className="object-cover"
                     />
                     <span className="absolute top-3 right-3 px-3 py-1 rounded-full bg-gold-100 text-navy-900 border border-gold-500/50 text-xs font-bold">
-                      جديد 2026 - أصفار 0 كم
+                      جديد كلياً - زيرو
                     </span>
                     <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-navy-900/85 text-gold-400 text-xs font-bold border border-gold-500/35">
                       {car.badge}
                     </span>
+                    {displayCaption && (
+                      <span className="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-navy-900/85 text-white text-[11px] font-semibold border border-gold-500/35">
+                        {displayCaption}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Multi-Angle Exterior + Interior Gallery Thumbnails */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-[#44474E] font-bold">
+                      <span>صور خارجية وداخلية</span>
+                      <Link
+                        href={`/cars/${car.slug}`}
+                        onClick={onClose}
+                        className="inline-flex items-center gap-1 text-gold-600 hover:text-navy-900 transition-colors"
+                      >
+                        <span>صفحة السيارة الكاملة</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </Link>
+                    </div>
+                    <div className="grid grid-cols-5 gap-2">
+                      {gallery.slice(0, 5).map((item, idx) => {
+                        const isSelected =
+                          activeGalleryIdx === idx ||
+                          (activeGalleryIdx === null &&
+                            item.url === displayImage);
+                        return (
+                          <button
+                            key={`${item.url}-${idx}`}
+                            type="button"
+                            onClick={() => setActiveGalleryIdx(idx)}
+                            title={item.label}
+                            className={`relative aspect-[16/10] rounded-lg overflow-hidden border-2 cursor-pointer transition-all ${
+                              isSelected
+                                ? "border-gold-500 ring-2 ring-gold-500/25"
+                                : "border-border-subtle opacity-75 hover:opacity-100"
+                            }`}
+                          >
+                            <Image
+                              src={item.url}
+                              alt={item.label}
+                              fill
+                              sizes="90px"
+                              unoptimized={/^(data:|https?:)/i.test(item.url)}
+                              className="object-cover"
+                            />
+                            <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-navy-900/85 text-[9px] font-bold text-gold-400">
+                              {item.type}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {/* Color Switcher Inside Modal */}
@@ -179,7 +247,10 @@ function CarDetailsModalContent({
                           <button
                             key={color.name}
                             type="button"
-                            onClick={() => setSelectedColorIdx(idx)}
+                            onClick={() => {
+                              setSelectedColorIdx(idx);
+                              setActiveGalleryIdx(null);
+                            }}
                             aria-label={color.name}
                             aria-pressed={isActive}
                             style={{ backgroundColor: color.hex }}

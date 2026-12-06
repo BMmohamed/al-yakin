@@ -2,10 +2,12 @@
 
 import { motion } from "framer-motion";
 import { MessageCircle } from "lucide-react";
+import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import { getGeneralInquiryWhatsAppUrl } from "@/lib/whatsapp";
 
 export function FloatingWhatsApp() {
-  const whatsappUrl = getGeneralInquiryWhatsAppUrl();
+  const { homepage } = useShowroomStore();
+  const whatsappUrl = getGeneralInquiryWhatsAppUrl(homepage.whatsappNumber);
 
   return (
     <motion.div
@@ -18,6 +20,13 @@ export function FloatingWhatsApp() {
         href={whatsappUrl}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() =>
+          logInquiryFromSite({
+            carName: "استفسار فوري عائم",
+            colorAndTrim: "تواصل مباشر",
+            source: "الزر العائم",
+          })
+        }
         whileHover={{ y: -2, scale: 1.02 }}
         whileTap={{ scale: 0.97 }}
         aria-label="تواصل مباشر عبر واتساب مع معرض اليقين"

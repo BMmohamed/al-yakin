@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Cairo, Montserrat } from "next/font/google";
-import { FloatingWhatsApp } from "@/components/common/FloatingWhatsApp";
-import { Footer } from "@/components/layout/Footer";
-import { Navbar } from "@/components/layout/Navbar";
+import { SiteShell } from "@/components/layout/SiteShell";
 import "./globals.css";
 
 const cairo = Cairo({
@@ -20,9 +18,12 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://al-yakin.vercel.app"
+  ),
   title: "اليقين لتجارة السيارات | AL-YAQEEN CAR TRADING",
   description:
-    "معرض اليقين لتجارة السيارات في سوريا — وجهتك الموثوقة لاقتناء أحدث السيارات الصينية والهجينة الجديدة كلياً (أصفار 0 كم) بضمان معتمد وتسليم فوري.",
+    "معرض اليقين لتجارة السيارات في سوريا — وجهتك الموثوقة لاقتناء أحدث السيارات الصينية والهجينة الجديدة كلياً (موديل 2026) بضمان معتمد وتسليم فوري.",
 };
 
 export default function RootLayout({
@@ -37,12 +38,7 @@ export default function RootLayout({
       className={`${cairo.variable} ${montserrat.variable} scroll-smooth`}
     >
       <body className="min-h-screen flex flex-col bg-surface text-navy-900 font-sans antialiased selection:bg-gold-500/20 selection:text-navy-900">
-        <Navbar />
-        <main id="top" className="flex-1">
-          {children}
-        </main>
-        <Footer />
-        <FloatingWhatsApp />
+        <SiteShell>{children}</SiteShell>
       </body>
     </html>
   );

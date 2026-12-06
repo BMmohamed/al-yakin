@@ -1,6 +1,6 @@
 export type CarCategory = "SUV" | "Sedan" | "Luxury" | "Coupe" | "Executive";
 
-export type CarBadge = "وصل حديثاً" | "أصفار 2026" | "الأكثر طلباً";
+export type CarBadge = "وصل حديثاً" | "موديل 2026" | "الأكثر طلباً";
 
 export type CarCurrency = "دولار" | "USD" | "$";
 
@@ -26,14 +26,20 @@ export interface CarSpecs {
 
 export type ComparisonCellValue = boolean | string;
 
+export interface CarGalleryImage {
+  url: string;
+  label: string;
+  type: "خارجية" | "داخلية";
+}
+
 export interface CarComparisonRow {
   label: string;
   values: [ComparisonCellValue, ComparisonCellValue, ComparisonCellValue];
 }
 
 /**
- * Brand-new (0 km) vehicle data model for AL-YAQEEN CAR TRADING.
- * Exclusively represents zero-mileage vehicles with official warranty.
+ * Brand-new vehicle data model for AL-YAQEEN CAR TRADING.
+ * Exclusively represents new vehicles with official warranty.
  */
 export interface Car {
   id: string;
@@ -52,6 +58,7 @@ export interface Car {
   colors: CarColor[];
   specs: CarSpecs;
   comparisonRows?: CarComparisonRow[];
+  gallery?: CarGalleryImage[];
   brochureUrl?: string;
   isFeatured: boolean;
 }

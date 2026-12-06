@@ -20,6 +20,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { LUXURY_EASE } from "@/components/common/Motion";
+import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import { getGeneralInquiryWhatsAppUrl } from "@/lib/whatsapp";
 
 const BRAND_OPTIONS = [
@@ -80,8 +81,10 @@ export function HeroSection() {
   const [brand, setBrand] = useState("all");
   const [category, setCategory] = useState("all");
   const [budget, setBudget] = useState("all");
+  const { homepage } = useShowroomStore();
 
-  const whatsappUrl = getGeneralInquiryWhatsAppUrl();
+  const whatsappUrl = getGeneralInquiryWhatsAppUrl(homepage.whatsappNumber);
+  const isTransparentHero = homepage.heroImage === "/images/hero-car.png";
 
   const { scrollYProgress } = useScroll({
     target: heroStageRef,
@@ -181,7 +184,7 @@ export function HeroSection() {
             <motion.div variants={prefersReducedMotion ? undefined : textItem}>
               <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-navy-800/90 text-gold-400 border border-gold-500/40 text-xs sm:text-sm font-bold shadow-sm">
                 <Award className="w-4 h-4 text-gold-400" aria-hidden="true" />
-                <span>معرض السيارات الصينية الحديثة — أصفار 2026</span>
+                <span>{homepage.heroBadge}</span>
               </span>
             </motion.div>
 
@@ -189,19 +192,15 @@ export function HeroSection() {
               variants={prefersReducedMotion ? undefined : textItem}
               className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold text-white leading-[1.2] tracking-tight"
             >
-              فخامة الجديد..{" "}
-              <span className="text-gold-400">بثقة اليقين</span>
+              {homepage.heroTitlePrefix}{" "}
+              <span className="text-gold-400">{homepage.heroTitleHighlight}</span>
             </motion.h1>
 
             <motion.p
               variants={prefersReducedMotion ? undefined : textItem}
               className="text-base sm:text-lg text-white/82 leading-relaxed max-w-xl"
             >
-              نخبة أحدث السيارات الصينية والهجينة الجديدة كلياً بعداد{" "}
-              <span className="font-latin font-bold text-gold-400 tabular-nums">
-                0
-              </span>{" "}
-              كم في السوق السوري، بضمان معتمد وتجهيزات تقنية فائقة وتسليم فوري.
+              {homepage.heroSubtitle}
             </motion.p>
 
             {/* Dual CTAs */}
@@ -213,7 +212,7 @@ export function HeroSection() {
                 href="#new-arrivals"
                 className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-lg bg-gold-500 text-navy-900 font-bold text-sm sm:text-base hover:bg-gold-400 transition-colors duration-200 shadow-[0_12px_28px_-8px_rgba(184,155,103,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900"
               >
-                <span>تصفح السيارات الجديدة</span>
+                <span>{homepage.heroCtaText}</span>
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               </a>
 
@@ -221,6 +220,15 @@ export function HeroSection() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() =>
+                  logInquiryFromSite({
+                    carName: homepage.heroCarModelLabel,
+                    colorAndTrim: "استفسار من البانر الرئيسي",
+                    price: homepage.heroCarPrice,
+                    currency: "دولار",
+                    source: "زر الهيرو الرئيسي",
+                  })
+                }
                 className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-lg bg-navy-800/85 text-white border border-gold-500/45 hover:border-gold-400 hover:bg-navy-800 font-bold text-sm sm:text-base transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
               >
                 <MessageCircle
@@ -242,7 +250,7 @@ export function HeroSection() {
                   aria-hidden="true"
                 />
                 <span>
-                  عداد أصفار <span className="font-latin tabular-nums">0 KM</span>
+                  جديد كلياً <span className="font-latin tabular-nums">2026</span>
                 </span>
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -328,13 +336,17 @@ export function HeroSection() {
                 className="relative z-10 w-full max-w-[760px] lg:scale-[1.08] lg:-translate-x-3"
               >
                 <Image
-                  src="/images/hero-car.png"
-                  alt="جيلي مونجارو 2026 أصفار معزولة بدون إطار"
+                  src={homepage.heroImage || "/images/hero-car.png"}
+                  alt={`${homepage.heroCarModelLabel} الجديدة`}
                   width={1255}
                   height={646}
                   priority
                   sizes="(max-width: 1024px) 100vw, 58vw"
-                  className="w-full h-auto object-contain select-none drop-shadow-[0_24px_34px_rgba(3,9,22,0.72)]"
+                  className={
+                    isTransparentHero
+                      ? "w-full h-auto object-contain select-none drop-shadow-[0_24px_34px_rgba(3,9,22,0.72)]"
+                      : "w-full aspect-[16/10] object-cover rounded-2xl select-none shadow-[0_28px_60px_-14px_rgba(0,0,0,0.65)]"
+                  }
                 />
               </motion.div>
 
@@ -365,15 +377,15 @@ export function HeroSection() {
                 />
                 <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs sm:text-sm">
                   <span className="font-latin font-bold tracking-wider text-gold-400 uppercase">
-                    GEELY MONJARO 2026
+                    {homepage.heroCarModelLabel}
                   </span>
                   <span className="text-white/35">•</span>
                   <span className="text-white/85 font-semibold">
-                    أصفار <span className="font-latin">0 KM</span>
+                    جديد كلياً — زيرو
                   </span>
                   <span className="text-white/35">•</span>
                   <span className="font-latin font-bold text-gold-400 tabular-nums">
-                    34,800{" "}
+                    {homepage.heroCarPrice.toLocaleString("en-US")}{" "}
                     <span className="font-sans text-xs font-semibold text-white/85">
                       دولار
                     </span>

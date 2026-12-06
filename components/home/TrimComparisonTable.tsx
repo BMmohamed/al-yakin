@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, MessageCircle, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import { getCarInquiryWhatsAppUrl } from "@/lib/whatsapp";
 import type { Car, CarComparisonRow, ComparisonCellValue } from "@/types/car";
 
@@ -46,6 +47,7 @@ export function TrimComparisonTable({
   variant = "dark",
 }: TrimComparisonTableProps) {
   const [differencesOnly, setDifferencesOnly] = useState(false);
+  const { homepage } = useShowroomStore();
 
   const isDark = variant === "dark";
   const allRows =
@@ -317,14 +319,16 @@ export function TrimComparisonTable({
               </td>
 
               {car.trims.map((trim, idx) => {
+                const chosenColor = selectedColorName ?? car.colors[0]?.name;
                 const waUrl = getCarInquiryWhatsAppUrl({
                   brand: car.brand,
                   model: car.model,
                   year: car.year,
                   trim: trim.name,
-                  color: selectedColorName ?? car.colors[0]?.name,
+                  color: chosenColor,
                   price: trim.price,
                   currency: car.currency,
+                  phone: homepage.whatsappNumber,
                 });
 
                 return (
@@ -333,6 +337,16 @@ export function TrimComparisonTable({
                       href={waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        logInquiryFromSite({
+                          carName: car.modelAr,
+                          carId: car.id,
+                          colorAndTrim: `${chosenColor ?? ""} — ${trim.name}`,
+                          price: trim.price,
+                          currency: car.currency,
+                          source: "جدول مقارنة الفئات",
+                        })
+                      }
                       className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                         idx === car.trims.length - 1
                           ? "bg-gold-500 text-navy-900 hover:bg-gold-400"

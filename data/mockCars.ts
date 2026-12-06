@@ -98,7 +98,7 @@ export const mockCars: Car[] = [
     startingPrice: 34800,
     currency: "دولار",
     warranty: "ضمان 5 سنوات أو 150,000 كم",
-    badge: "أصفار 2026",
+    badge: "موديل 2026",
     trims: [
       {
         name: "ستاندر",
@@ -265,7 +265,7 @@ export const mockCars: Car[] = [
     startingPrice: 28400,
     currency: "دولار",
     warranty: "ضمان 6 سنوات أو 200,000 كم",
-    badge: "أصفار 2026",
+    badge: "موديل 2026",
     trims: [
       {
         name: "ستاندر",
@@ -596,7 +596,7 @@ export const mockCars: Car[] = [
     startingPrice: 25900,
     currency: "دولار",
     warranty: "ضمان 6 سنوات أو 200,000 كم",
-    badge: "أصفار 2026",
+    badge: "موديل 2026",
     trims: [
       {
         name: "ستاندر",

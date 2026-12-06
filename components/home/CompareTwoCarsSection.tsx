@@ -1,0 +1,396 @@
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeftRight, Check, ExternalLink, MessageCircle } from "lucide-react";
+import { FadeUp } from "@/components/common/Motion";
+import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
+import { getCarInquiryWhatsAppUrl } from "@/lib/whatsapp";
+import { CAR_CATEGORY_LABELS } from "@/types/car";
+
+export function CompareTwoCarsSection() {
+  const { cars, homepage } = useShowroomStore();
+  const visibleCars = cars.filter((c) => c.isVisible);
+
+  const [carAId, setCarAId] = useState(
+    visibleCars[0]?.id ?? "car-jetour-t2-2026"
+  );
+  const [carBId, setCarBId] = useState(
+    visibleCars[1]?.id ?? visibleCars[0]?.id ?? "car-geely-monjaro-2026"
+  );
+  const [trimAIdx, setTrimAIdx] = useState(0);
+  const [trimBIdx, setTrimBIdx] = useState(0);
+
+  if (visibleCars.length < 2) {
+    return null;
+  }
+
+  const carA = visibleCars.find((c) => c.id === carAId) ?? visibleCars[0];
+  const carB = visibleCars.find((c) => c.id === carBId) ?? visibleCars[1];
+
+  const trimA = carA.trims[trimAIdx] ?? carA.trims[0];
+  const trimB = carB.trims[trimBIdx] ?? carB.trims[0];
+
+  const priceA = trimA?.price ?? carA.startingPrice;
+  const priceB = trimB?.price ?? carB.startingPrice;
+  const priceDiff = Math.abs(priceA - priceB);
+
+  const handleSwap = () => {
+    setCarAId(carB.id);
+    setCarBId(carA.id);
+    setTrimAIdx(trimBIdx);
+    setTrimBIdx(trimAIdx);
+  };
+
+  const whatsappA = getCarInquiryWhatsAppUrl({
+    brand: carA.brand,
+    model: carA.model,
+    year: carA.year,
+    trim: trimA?.name,
+    color: carA.colors[0]?.name,
+    price: priceA,
+    currency: carA.currency,
+    phone: homepage.whatsappNumber,
+  });
+
+  const whatsappB = getCarInquiryWhatsAppUrl({
+    brand: carB.brand,
+    model: carB.model,
+    year: carB.year,
+    trim: trimB?.name,
+    color: carB.colors[0]?.name,
+    price: priceB,
+    currency: carB.currency,
+    phone: homepage.whatsappNumber,
+  });
+
+  const specRows: { label: string; valueA: string; valueB: string; latin?: boolean }[] =
+    [
+      {
+        label: "الماركة والتصنيف",
+        valueA: `${carA.brand} • ${CAR_CATEGORY_LABELS[carA.category]}`,
+        valueB: `${carB.brand} • ${CAR_CATEGORY_LABELS[carB.category]}`,
+      },
+      {
+        label: "المحرك",
+        valueA: carA.specs.engine,
+        valueB: carB.specs.engine,
+        latin: true,
+      },
+      {
+        label: "القوة الحصانية",
+        valueA: carA.specs.horsepower,
+        valueB: carB.specs.horsepower,
+      },
+      {
+        label: "ناقل الحركة",
+        valueA: carA.specs.transmission,
+        valueB: carB.specs.transmission,
+      },
+      {
+        label: "نوع الوقود",
+        valueA: carA.specs.fuel,
+        valueB: carB.specs.fuel,
+      },
+      {
+        label: "نظام الدفع",
+        valueA: carA.specs.driveType,
+        valueB: carB.specs.driveType,
+      },
+      {
+        label: "الضمان المعتمد",
+        valueA: carA.warranty,
+        valueB: carB.warranty,
+      },
+    ];
+
+  return (
+    <section
+      id="compare-cars"
+      aria-labelledby="compare-two-cars-heading"
+      className="py-16 lg:py-20 bg-white border-y border-border-subtle"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        <FadeUp className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-3">
+              <span className="w-10 h-0.5 bg-gold-500 rounded-full" />
+              <span className="text-sm font-bold text-gold-600">
+                مقارنة مباشرة لاتخاذ القرار الأفضل
+              </span>
+            </div>
+            <h2
+              id="compare-two-cars-heading"
+              className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-navy-900"
+            >
+              قارن بين سيارتين جنباً إلى جنب
+            </h2>
+          </div>
+
+          <p className="text-sm sm:text-base text-[#44474E] max-w-md leading-relaxed">
+            اختر أي سيارتين من أسطول اليقين وحدد الفئة المناسبة لمقارنة السعر
+            والقوة والتجهيزات في جدول واحد.
+          </p>
+        </FadeUp>
+
+        {/* Dual Vehicle Selectors */}
+        <div className="bg-surface rounded-2xl p-4 sm:p-6 border border-border-subtle grid grid-cols-1 lg:grid-cols-11 gap-4 items-end">
+          {/* Vehicle A Selector */}
+          <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <label className="sm:col-span-2 flex flex-col gap-1.5">
+              <span className="text-xs font-bold text-navy-900">
+                السيارة الأولى
+              </span>
+              <select
+                value={carA.id}
+                onChange={(e) => {
+                  setCarAId(e.target.value);
+                  setTrimAIdx(0);
+                }}
+                className="h-11 rounded-lg bg-white border border-border-subtle text-navy-900 text-sm font-bold px-3 focus:outline-none focus:border-gold-500"
+              >
+                {visibleCars.map((car) => (
+                  <option key={car.id} value={car.id}>
+                    {car.modelAr} ({car.year})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold text-[#44474E]">الفئة</span>
+              <select
+                value={trimAIdx}
+                onChange={(e) => setTrimAIdx(Number(e.target.value))}
+                className="h-11 rounded-lg bg-white border border-border-subtle text-navy-900 text-sm font-semibold px-3 focus:outline-none focus:border-gold-500"
+              >
+                {carA.trims.map((trim, idx) => (
+                  <option key={trim.name} value={idx}>
+                    {trim.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {/* Swap Button */}
+          <div className="lg:col-span-1 flex justify-center">
+            <button
+              type="button"
+              onClick={handleSwap}
+              aria-label="تبديل السيارتين"
+              title="تبديل السيارتين"
+              className="w-11 h-11 rounded-xl bg-navy-900 text-gold-400 border border-gold-500/50 hover:bg-navy-800 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ArrowLeftRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Vehicle B Selector */}
+          <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <label className="sm:col-span-2 flex flex-col gap-1.5">
+              <span className="text-xs font-bold text-navy-900">
+                السيارة الثانية
+              </span>
+              <select
+                value={carB.id}
+                onChange={(e) => {
+                  setCarBId(e.target.value);
+                  setTrimBIdx(0);
+                }}
+                className="h-11 rounded-lg bg-white border border-border-subtle text-navy-900 text-sm font-bold px-3 focus:outline-none focus:border-gold-500"
+              >
+                {visibleCars.map((car) => (
+                  <option key={car.id} value={car.id}>
+                    {car.modelAr} ({car.year})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold text-[#44474E]">الفئة</span>
+              <select
+                value={trimBIdx}
+                onChange={(e) => setTrimBIdx(Number(e.target.value))}
+                className="h-11 rounded-lg bg-white border border-border-subtle text-navy-900 text-sm font-semibold px-3 focus:outline-none focus:border-gold-500"
+              >
+                {carB.trims.map((trim, idx) => (
+                  <option key={trim.name} value={idx}>
+                    {trim.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        {/* Comparison Table */}
+        <div className="overflow-x-auto rounded-2xl border border-border-subtle shadow-[0_14px_40px_-14px_rgba(11,30,62,0.08)]">
+          <table className="w-full min-w-[680px] text-right border-collapse bg-white">
+            <thead>
+              <tr className="bg-navy-900 text-white border-b border-gold-500/30">
+                <th className="p-5 w-1/5 text-xs font-bold text-gold-400 align-top">
+                  <div className="space-y-2">
+                    <span className="block">المواصفة / الفئة</span>
+                    {priceDiff > 0 && (
+                      <span className="inline-block px-2.5 py-1 rounded-md bg-navy-800 border border-gold-500/35 text-[11px] font-semibold text-white/90">
+                        فرق السعر:{" "}
+                        <span className="font-latin text-gold-400 tabular-nums">
+                          {priceDiff.toLocaleString("en-US")}
+                        </span>{" "}
+                        $
+                      </span>
+                    )}
+                  </div>
+                </th>
+
+                {[
+                  { car: carA, trim: trimA, price: priceA },
+                  { car: carB, trim: trimB, price: priceB },
+                ].map((slot, i) => (
+                  <th key={`${slot.car.id}-${i}`} className="p-5 w-2/5">
+                    <div className="space-y-3">
+                      <div className="relative h-40 w-full rounded-xl overflow-hidden bg-navy-800 border border-gold-500/30">
+                        <Image
+                          src={
+                            slot.car.colors[0]?.image ??
+                            "/images/cars/jetour-t2.jpg"
+                          }
+                          alt={slot.car.modelAr}
+                          fill
+                          sizes="(max-width: 1024px) 50vw, 35vw"
+                          unoptimized={/^(data:|https?:)/i.test(
+                            slot.car.colors[0]?.image ?? ""
+                          )}
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-latin text-[11px] font-bold text-gold-400 uppercase tracking-wider">
+                            {slot.car.brandEn} {slot.car.model}
+                          </p>
+                          <Link
+                            href={`/cars/${slot.car.slug}`}
+                            className="text-base sm:text-lg font-extrabold text-white hover:text-gold-400 transition-colors inline-flex items-center gap-1.5"
+                          >
+                            <span>{slot.car.modelAr}</span>
+                            <ExternalLink className="w-3.5 h-3.5 text-gold-400" />
+                          </Link>
+                        </div>
+                        <div className="text-left">
+                          <span className="text-[11px] text-white/70 block">
+                            فئة {slot.trim?.name}
+                          </span>
+                          <span className="font-latin text-xl font-extrabold text-gold-400 tabular-nums">
+                            {slot.price.toLocaleString("en-US")}{" "}
+                            <span className="font-sans text-xs font-bold text-white">
+                              {slot.car.currency}
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-border-subtle text-xs sm:text-sm">
+              {specRows.map((row, idx) => (
+                <tr
+                  key={row.label}
+                  className={idx % 2 === 0 ? "bg-white" : "bg-surface/65"}
+                >
+                  <td className="p-4 font-bold text-navy-900">{row.label}</td>
+                  <td
+                    className={`p-4 text-[#2C313A] font-semibold ${
+                      row.latin ? "font-latin" : ""
+                    }`}
+                  >
+                    {row.valueA}
+                  </td>
+                  <td
+                    className={`p-4 text-[#2C313A] font-semibold ${
+                      row.latin ? "font-latin" : ""
+                    }`}
+                  >
+                    {row.valueB}
+                  </td>
+                </tr>
+              ))}
+
+              {/* Key Trim Features Row */}
+              <tr className="bg-white align-top">
+                <td className="p-4 font-bold text-navy-900">
+                  أبرز تجهيزات الفئة
+                </td>
+                {[trimA, trimB].map((trim, idx) => (
+                  <td key={idx} className="p-4">
+                    <ul className="space-y-1.5 text-xs text-navy-900">
+                      {(trim?.features ?? []).slice(0, 4).map((feat) => (
+                        <li key={feat} className="flex items-start gap-2">
+                          <Check className="w-3.5 h-3.5 text-gold-600 shrink-0 mt-0.5" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
+                ))}
+              </tr>
+
+              {/* WhatsApp CTAs Row */}
+              <tr className="bg-surface">
+                <td className="p-4 font-bold text-navy-900">طلب عرض سعر</td>
+                <td className="p-4">
+                  <a
+                    href={whatsappA}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() =>
+                      logInquiryFromSite({
+                        carName: carA.modelAr,
+                        carId: carA.id,
+                        colorAndTrim: `${carA.colors[0]?.name ?? ""} — ${trimA?.name ?? ""}`,
+                        price: priceA,
+                        currency: carA.currency,
+                        source: "مقارنة سيارتين",
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 text-white border border-gold-500/60 hover:bg-navy-800 text-xs font-bold transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 text-gold-400" />
+                    <span>استفسر عن {carA.modelAr}</span>
+                  </a>
+                </td>
+                <td className="p-4">
+                  <a
+                    href={whatsappB}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() =>
+                      logInquiryFromSite({
+                        carName: carB.modelAr,
+                        carId: carB.id,
+                        colorAndTrim: `${carB.colors[0]?.name ?? ""} — ${trimB?.name ?? ""}`,
+                        price: priceB,
+                        currency: carB.currency,
+                        source: "مقارنة سيارتين",
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 text-white border border-gold-500/60 hover:bg-navy-800 text-xs font-bold transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 text-gold-400" />
+                    <span>استفسر عن {carB.modelAr}</span>
+                  </a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
+}

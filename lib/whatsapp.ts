@@ -1,7 +1,8 @@
 export const SHOWROOM_WHATSAPP_NUMBER =
-  process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "963940000000";
+  process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "963933530781";
 
-export const SHOWROOM_PHONE_DISPLAY = "+963 94 000 0000";
+export const SHOWROOM_PHONE_DISPLAY = "+963 933 530 781";
+export const SHOWROOM_SECONDARY_PHONE_DISPLAY = "+963 933 204 304";
 
 export interface CarWhatsAppInquiryParams {
   brand: string;
@@ -11,6 +12,7 @@ export interface CarWhatsAppInquiryParams {
   color?: string;
   price?: number;
   currency?: string;
+  phone?: string;
 }
 
 /**
@@ -38,15 +40,15 @@ export function buildWhatsAppUrl(
 }
 
 /**
- * Pre-filled Arabic WhatsApp inquiry for general showroom & 0 km stock inquiries.
+ * Pre-filled Arabic WhatsApp inquiry for general showroom & new stock inquiries.
  */
-export function getGeneralInquiryWhatsAppUrl(): string {
+export function getGeneralInquiryWhatsAppUrl(phone?: string): string {
   const message = [
     "السلام عليكم ورحمة الله وبركاته،",
-    "أرغب في الاستفسار عن السيارات الصينية الجديدة (أصفار 2026) المتوفرة لديكم في معرض اليقين لتجارة السيارات.",
+    "أرغب في الاستفسار عن السيارات الصينية الجديدة (موديل 2026) المتوفرة لديكم في معرض اليقين لتجارة السيارات.",
   ].join("\n");
 
-  return buildWhatsAppUrl(message);
+  return buildWhatsAppUrl(message, phone);
 }
 
 /**
@@ -60,9 +62,10 @@ export function getCarInquiryWhatsAppUrl({
   color,
   price,
   currency = "دولار",
+  phone,
 }: CarWhatsAppInquiryParams): string {
   const lines = [
-    "السلام عليكم، أرغب في طلب عرض سعر وتفاصيل الحجز للسيارة الجديدة (0 كم):",
+    "السلام عليكم، أرغب في طلب عرض سعر وتفاصيل الحجز للسيارة الجديدة:",
     `• السيارة: ${brand} ${model} (${year})`,
   ];
 
@@ -80,5 +83,5 @@ export function getCarInquiryWhatsAppUrl({
 
   lines.push("يرجى إفادتي بالتوفر الفوري وإجراءات التسليم.");
 
-  return buildWhatsAppUrl(lines.join("\n"));
+  return buildWhatsAppUrl(lines.join("\n"), phone);
 }
