@@ -604,6 +604,46 @@ export function CarsManagementView({
               </select>
             </label>
 
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-navy-900">
+                  سنة الموديل (الصنع) *
+                </span>
+                <div className="flex items-center gap-1">
+                  {[2026, 2025, 2024, 2023].map((yr) => (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, year: yr }))}
+                      className={`px-2 py-0.5 rounded text-[11px] font-latin font-bold border transition-colors cursor-pointer ${
+                        form.year === yr
+                          ? "bg-navy-900 text-gold-400 border-gold-500"
+                          : "bg-surface text-[#44474E] border-border-subtle hover:border-gold-500"
+                      }`}
+                    >
+                      {yr}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <input
+                type="number"
+                required
+                min={2000}
+                max={2035}
+                dir="ltr"
+                value={form.year || ""}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    year: Number(e.target.value) || 2026,
+                  }))
+                }
+                placeholder="2025"
+                className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 font-latin text-sm py-2.5 px-3 tabular-nums focus:outline-none focus:border-gold-500"
+              />
+            </div>
+
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-bold text-navy-900">الشارة</span>
               <select
@@ -1112,7 +1152,7 @@ export function CarsManagementView({
                             {car.modelAr}
                           </span>
                           <span className="font-latin text-xs font-semibold text-gold-600 uppercase">
-                            {car.brandEn} {car.model}
+                            {car.brandEn} {car.model} • {car.year}
                           </span>
                         </div>
                       </div>

@@ -124,7 +124,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
           <header>
             <div className="flex items-center justify-between gap-2">
               <p className="font-latin text-xs font-bold uppercase tracking-wider text-gold-600">
-                {car.brandEn} {car.model}
+                {car.brandEn} {car.model} • {car.year}
               </p>
               <span className="text-[11px] font-semibold text-[#44474E]">
                 {CAR_CATEGORY_LABELS[car.category]}

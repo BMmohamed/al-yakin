@@ -306,7 +306,10 @@ export function FlagshipSpotlight() {
                 </div>
                 <span className="text-xs sm:text-sm font-bold text-gold-400 block">
                   جديد كلياً (
-                  <span className="font-latin tabular-nums">2026</span>)
+                  <span className="font-latin tabular-nums">
+                    {selectedCar.year}
+                  </span>
+                  )
                 </span>
               </div>
             </div>
