@@ -16,6 +16,11 @@ import {
   Upload,
 } from "lucide-react";
 import {
+  CarFeaturesMatrixEditor,
+  createDefaultMatrixRows,
+  type MatrixFeatureRow,
+} from "@/components/admin/CarFeaturesMatrixEditor";
+import {
   addCarToStore,
   deleteCarFromStore,
   setSpotlightCarInStore,
@@ -28,6 +33,8 @@ import {
   CAR_CATEGORY_LABELS,
   type CarBadge,
   type CarCategory,
+  type CarComparisonRow,
+  type ComparisonCellValue,
 } from "@/types/car";
 
 const BRAND_PRESETS = [
@@ -72,9 +79,6 @@ interface CarFormState {
   stdPrice: string;
   midPrice: string;
   fullPrice: string;
-  stdFeatures: string;
-  midFeatures: string;
-  fullFeatures: string;
   engine: string;
   horsepower: string;
   transmission: string;
@@ -101,9 +105,6 @@ const EMPTY_FORM: CarFormState = {
   stdPrice: "",
   midPrice: "",
   fullPrice: "",
-  stdFeatures: "شاشة وسطية ذكية، كاميرا خلفية، حساسات ركن، إضاءة LED كاملة",
-  midFeatures: "سقف بانورامي، كاميرات محيطية 360، مقاعد جلد بتحكم كهربائي، شاحن لاسلكي",
-  fullFeatures: "رادار تفاعلي ونقط عمياء، تبريد وتدفئة المقاعد، باب صندوق كهربائي",
   engine: "1.5L Turbo",
   horsepower: "180 حصان",
   transmission: "أوتوماتيك 7 سرعات DCT",
@@ -128,6 +129,9 @@ export function CarsManagementView({
   formFocusTrigger,
 }: CarsManagementViewProps) {
   const [form, setForm] = useState<CarFormState>(EMPTY_FORM);
+  const [matrixRows, setMatrixRows] = useState<MatrixFeatureRow[]>(() =>
+    createDefaultMatrixRows()
+  );
   const [editingCarId, setEditingCarId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [brandFilter, setBrandFilter] = useState("الكل");
@@ -183,6 +187,41 @@ export function CarsManagementView({
       car.trims.find((t) => t.name === "فل كامل") ??
       (car.trims.length >= 3 ? car.trims[2] : undefined);
 
+    const stdIdx = stdTrim ? car.trims.indexOf(stdTrim) : -1;
+    const midIdx = midTrim ? car.trims.indexOf(midTrim) : -1;
+    const fullIdx = fullTrim ? car.trims.indexOf(fullTrim) : -1;
+
+    if (car.comparisonRows && car.comparisonRows.length > 0) {
+      setMatrixRows(
+        car.comparisonRows.map((row, idx) => ({
+          id: `edit-row-${car.id}-${idx}`,
+          label: row.label,
+          values: [
+            stdIdx >= 0 ? row.values[stdIdx] ?? false : false,
+            midIdx >= 0 ? row.values[midIdx] ?? false : false,
+            fullIdx >= 0 ? row.values[fullIdx] ?? false : false,
+          ],
+        }))
+      );
+    } else {
+      const uniqueLabels = Array.from(
+        new Set(car.trims.flatMap((t) => t.features))
+      );
+      setMatrixRows(
+        uniqueLabels.length > 0
+          ? uniqueLabels.map((label, idx) => ({
+              id: `edit-feat-${car.id}-${idx}`,
+              label,
+              values: [
+                stdTrim ? stdTrim.features.includes(label) : false,
+                midTrim ? midTrim.features.includes(label) : false,
+                fullTrim ? fullTrim.features.includes(label) : false,
+              ],
+            }))
+          : createDefaultMatrixRows()
+      );
+    }
+
     setEditingCarId(car.id);
     setForm({
       modelAr: car.modelAr,
@@ -200,9 +239,6 @@ export function CarsManagementView({
       stdPrice: stdTrim ? String(stdTrim.price) : "",
       midPrice: midTrim ? String(midTrim.price) : "",
       fullPrice: fullTrim ? String(fullTrim.price) : "",
-      stdFeatures: (stdTrim?.features ?? []).join("، "),
-      midFeatures: (midTrim?.features ?? []).join("، "),
-      fullFeatures: (fullTrim?.features ?? []).join("، "),
       engine: car.specs.engine,
       horsepower: car.specs.horsepower,
       transmission: car.specs.transmission,
@@ -219,44 +255,68 @@ export function CarsManagementView({
   const resetForm = () => {
     setEditingCarId(null);
     setForm(EMPTY_FORM);
+    setMatrixRows(createDefaultMatrixRows());
   };
-
-  const splitFeatures = (raw: string): string[] =>
-    raw
-      .split(/[،,\n]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    const activeSlots = ([0, 1, 2] as const).filter((idx) =>
+      idx === 0 ? form.stdEnabled : idx === 1 ? form.midEnabled : form.fullEnabled
+    );
+
+    if (activeSlots.length === 0) {
+      onNotify("يرجى تفعيل فئة واحدة على الأقل للسيارة.");
+      return;
+    }
+
+    const validMatrixRows = matrixRows.filter(
+      (row) => row.label.trim().length > 0
+    );
+
+    const buildTrimFeaturesFromMatrix = (slotIdx: 0 | 1 | 2): string[] =>
+      validMatrixRows
+        .map((row) => {
+          const val = row.values[slotIdx];
+          if (val === true) return row.label.trim();
+          if (typeof val === "string" && val.trim().length > 0) {
+            return `${row.label.trim()}: ${val.trim()}`;
+          }
+          return null;
+        })
+        .filter((item): item is string => Boolean(item));
 
     const trims: { name: string; price: number; features: string[] }[] = [];
     if (form.stdEnabled) {
       trims.push({
         name: "ستاندر",
         price: Math.max(1000, Number(form.stdPrice) || 20000),
-        features: splitFeatures(form.stdFeatures),
+        features: buildTrimFeaturesFromMatrix(0),
       });
     }
     if (form.midEnabled) {
       trims.push({
         name: "نص فل",
         price: Math.max(1000, Number(form.midPrice) || 23000),
-        features: splitFeatures(form.midFeatures),
+        features: buildTrimFeaturesFromMatrix(1),
       });
     }
     if (form.fullEnabled) {
       trims.push({
         name: "فل كامل",
         price: Math.max(1000, Number(form.fullPrice) || 26000),
-        features: splitFeatures(form.fullFeatures),
+        features: buildTrimFeaturesFromMatrix(2),
       });
     }
 
-    if (trims.length === 0) {
-      onNotify("يرجى تفعيل فئة واحدة على الأقل للسيارة.");
-      return;
-    }
+    const comparisonRows: CarComparisonRow[] = validMatrixRows.map((row) => ({
+      label: row.label.trim(),
+      values: activeSlots.map((slot) => row.values[slot]) as [
+        ComparisonCellValue,
+        ComparisonCellValue,
+        ComparisonCellValue,
+      ],
+    }));
 
     const minPrice = Math.min(...trims.map((t) => t.price));
     const finalWarranty = form.hasWarranty ? form.warranty.trim() : "";
@@ -293,6 +353,7 @@ export function CarsManagementView({
         warranty: finalWarranty,
         badge: form.badge,
         trims,
+        comparisonRows,
         colors: updatedColors,
         specs: {
           engine: form.engine.trim(),
@@ -327,6 +388,7 @@ export function CarsManagementView({
       warranty: finalWarranty,
       badge: form.badge,
       trims,
+      comparisonRows,
       colors: [
         {
           name: form.colorName.trim() || "أبيض لؤلؤي",
@@ -647,16 +709,6 @@ export function CarsManagementView({
                     className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
                   />
                 </label>
-                <input
-                  type="text"
-                  disabled={!form.stdEnabled}
-                  value={form.stdFeatures}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, stdFeatures: e.target.value }))
-                  }
-                  placeholder="ميزات ستاندر مفصولة بفاصلة"
-                  className="w-full rounded-lg bg-surface border border-border-subtle text-xs py-2 px-3 focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
-                />
               </div>
 
               {/* Mid Trim */}
@@ -700,16 +752,6 @@ export function CarsManagementView({
                     className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
                   />
                 </label>
-                <input
-                  type="text"
-                  disabled={!form.midEnabled}
-                  value={form.midFeatures}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, midFeatures: e.target.value }))
-                  }
-                  placeholder="ميزات نص فل مفصولة بفاصلة"
-                  className="w-full rounded-lg bg-surface border border-border-subtle text-xs py-2 px-3 focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
-                />
               </div>
 
               {/* Full Trim */}
@@ -753,18 +795,14 @@ export function CarsManagementView({
                     className="w-full rounded-lg bg-surface border border-border-subtle font-latin text-sm py-2 px-3 tabular-nums focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
                   />
                 </label>
-                <input
-                  type="text"
-                  disabled={!form.fullEnabled}
-                  value={form.fullFeatures}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, fullFeatures: e.target.value }))
-                  }
-                  placeholder="ميزات فل كامل مفصولة بفاصلة"
-                  className="w-full rounded-lg bg-surface border border-border-subtle text-xs py-2 px-3 focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed"
-                />
               </div>
             </div>
+
+            <CarFeaturesMatrixEditor
+              rows={matrixRows}
+              onChange={setMatrixRows}
+              enabledSlots={[form.stdEnabled, form.midEnabled, form.fullEnabled]}
+            />
           </div>
 
           {/* Technical Specs + Image & Color Picker */}
