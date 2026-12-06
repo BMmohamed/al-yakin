@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Globe,
   Lock,
+  LogOut,
   MessageSquare,
   Settings,
   Tag,
@@ -25,6 +26,8 @@ interface AdminSidebarProps {
   isMobileOpen: boolean;
   onCloseMobile: () => void;
   onLockScreen: () => void;
+  adminEmail?: string | null;
+  onSignOut?: () => void;
 }
 
 export function AdminSidebar({
@@ -36,6 +39,8 @@ export function AdminSidebar({
   isMobileOpen,
   onCloseMobile,
   onLockScreen,
+  adminEmail,
+  onSignOut,
 }: AdminSidebarProps) {
   const navItems: {
     key: AdminTabKey;
@@ -163,16 +168,32 @@ export function AdminSidebar({
           <span>قفل الشاشة السريع</span>
         </button>
 
-        <div className="flex items-center gap-3 pt-2">
-          <div className="w-10 h-10 rounded-full bg-gold-500 text-navy-900 flex items-center justify-center font-extrabold text-sm shrink-0">
-            م
+        <div className="flex items-center justify-between gap-2 pt-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-full bg-gold-500 text-navy-900 flex items-center justify-center font-extrabold text-sm shrink-0">
+              م
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="text-sm font-bold text-white truncate">
+                إدارة المعرض
+              </span>
+              <span className="text-[11px] text-gold-400 font-semibold truncate">
+                {adminEmail ?? "مشرف النظام"}
+              </span>
+            </div>
           </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-bold text-white">إدارة المعرض</span>
-            <span className="text-xs text-gold-400 font-semibold">
-              مشرف النظام
-            </span>
-          </div>
+
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              title="تسجيل الخروج"
+              aria-label="تسجيل الخروج"
+              className="p-2 rounded-lg border border-white/15 text-white/75 hover:text-rose-300 hover:border-rose-400/50 transition-colors cursor-pointer shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
     </div>

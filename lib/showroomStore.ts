@@ -3,6 +3,18 @@
 import { useSyncExternalStore } from "react";
 import { mockCars } from "@/data/mockCars";
 import {
+  dbDeleteCar,
+  dbDeleteOffer,
+  dbDeleteQuote,
+  dbInsertQuote,
+  dbSyncFullState,
+  dbUpdateQuote,
+  dbUpsertCar,
+  dbUpsertOffer,
+  dbUpsertSettings,
+  fetchShowroomStateFromSupabase,
+} from "@/lib/supabaseShowroom";
+import {
   SHOWROOM_PHONE_DISPLAY,
   SHOWROOM_WHATSAPP_NUMBER,
 } from "@/lib/whatsapp";
@@ -227,9 +239,31 @@ function getServerSnapshot(): ShowroomState {
   return DEFAULT_SHOWROOM_STATE;
 }
 
+let hasBootstrappedSupabase = false;
+
+export async function refreshShowroomFromSupabase(): Promise<void> {
+  if (typeof window === "undefined") return;
+  const remote = await fetchShowroomStateFromSupabase();
+  if (!remote) return;
+
+  const current = getSnapshot();
+  const merged = sanitizeState({
+    cars: remote.cars ?? current.cars,
+    homepage: remote.homepage ?? current.homepage,
+    offers: remote.offers ?? current.offers,
+    quotes: remote.quotes ?? current.quotes,
+  });
+  writeState(merged);
+}
+
 function subscribe(callback: () => void): () => void {
   if (typeof window === "undefined") {
     return () => {};
+  }
+
+  if (!hasBootstrappedSupabase) {
+    hasBootstrappedSupabase = true;
+    void refreshShowroomFromSupabase();
   }
 
   const handleStorage = (event: StorageEvent) => {
@@ -279,6 +313,7 @@ export function addCarToStore(car: AdminCar): void {
     ...current,
     cars: [car, ...current.cars],
   });
+  void dbUpsertCar(car, 0);
 }
 
 export function updateCarInStore(
@@ -286,12 +321,22 @@ export function updateCarInStore(
   updates: Partial<AdminCar>
 ): void {
   const current = getSnapshot();
-  writeState({
-    ...current,
-    cars: current.cars.map((car) =>
-      car.id === carId ? { ...car, ...updates } : car
-    ),
+  let updatedCar: AdminCar | null = null;
+  let updatedIdx = 0;
+
+  const cars = current.cars.map((car, idx) => {
+    if (car.id === carId) {
+      updatedCar = { ...car, ...updates };
+      updatedIdx = idx;
+      return updatedCar;
+    }
+    return car;
   });
+
+  writeState({ ...current, cars });
+  if (updatedCar) {
+    void dbUpsertCar(updatedCar, updatedIdx);
+  }
 }
 
 export function deleteCarFromStore(carId: string): void {
@@ -302,57 +347,88 @@ export function deleteCarFromStore(carId: string): void {
       ? remaining[0]?.id ?? ""
       : current.homepage.spotlightCarId;
 
+  const nextHomepage = {
+    ...current.homepage,
+    spotlightCarId: nextSpotlightId,
+  };
+
   writeState({
     ...current,
     cars: remaining,
-    homepage: {
-      ...current.homepage,
-      spotlightCarId: nextSpotlightId,
-    },
+    homepage: nextHomepage,
   });
+  void dbDeleteCar(carId);
+  if (nextSpotlightId !== current.homepage.spotlightCarId) {
+    void dbUpsertSettings(nextHomepage);
+  }
 }
 
 export function toggleCarVisibilityInStore(carId: string): boolean {
   const current = getSnapshot();
   let newVisible = true;
-  const cars = current.cars.map((car) => {
+  let updatedCar: AdminCar | null = null;
+  let updatedIdx = 0;
+
+  const cars = current.cars.map((car, idx) => {
     if (car.id === carId) {
       newVisible = !car.isVisible;
-      return { ...car, isVisible: newVisible };
+      updatedCar = { ...car, isVisible: newVisible };
+      updatedIdx = idx;
+      return updatedCar;
     }
     return car;
   });
 
   writeState({ ...current, cars });
+  if (updatedCar) {
+    void dbUpsertCar(updatedCar, updatedIdx);
+  }
   return newVisible;
 }
 
 export function setSpotlightCarInStore(carId: string): void {
   const current = getSnapshot();
+  let updatedCar: AdminCar | null = null;
+  let updatedIdx = 0;
+
+  const cars = current.cars.map((car, idx) => {
+    if (car.id === carId) {
+      updatedCar = { ...car, isFeatured: true };
+      updatedIdx = idx;
+      return updatedCar;
+    }
+    return car;
+  });
+
+  const nextHomepage = {
+    ...current.homepage,
+    spotlightCarId: carId,
+  };
+
   writeState({
     ...current,
-    cars: current.cars.map((car) => ({
-      ...car,
-      isFeatured: car.id === carId ? true : car.isFeatured,
-    })),
-    homepage: {
-      ...current.homepage,
-      spotlightCarId: carId,
-    },
+    cars,
+    homepage: nextHomepage,
   });
+  if (updatedCar) {
+    void dbUpsertCar(updatedCar, updatedIdx);
+  }
+  void dbUpsertSettings(nextHomepage);
 }
 
 export function updateHomepageConfigInStore(
   updates: Partial<HomepageConfig>
 ): void {
   const current = getSnapshot();
+  const nextHomepage = {
+    ...current.homepage,
+    ...updates,
+  };
   writeState({
     ...current,
-    homepage: {
-      ...current.homepage,
-      ...updates,
-    },
+    homepage: nextHomepage,
   });
+  void dbUpsertSettings(nextHomepage);
 }
 
 export function updateSpotlightCarQuickDetails(
@@ -364,13 +440,16 @@ export function updateSpotlightCarQuickDetails(
   }
 ): void {
   const current = getSnapshot();
-  const cars = current.cars.map((car) => {
+  let updatedCar: AdminCar | null = null;
+  let updatedIdx = 0;
+
+  const cars = current.cars.map((car, idx) => {
     if (car.id !== carId) return car;
-    const updatedTrims = car.trims.map((trim, idx) => ({
+    const updatedTrims = car.trims.map((trim, tIdx) => ({
       ...trim,
-      price: payload.trimPrices[idx] ?? trim.price,
+      price: payload.trimPrices[tIdx] ?? trim.price,
     }));
-    return {
+    updatedCar = {
       ...car,
       startingPrice: updatedTrims[0]?.price ?? car.startingPrice,
       warranty: payload.warranty,
@@ -381,16 +460,24 @@ export function updateSpotlightCarQuickDetails(
       trims: updatedTrims,
       isFeatured: true,
     };
+    updatedIdx = idx;
+    return updatedCar;
   });
+
+  const nextHomepage = {
+    ...current.homepage,
+    spotlightCarId: carId,
+  };
 
   writeState({
     ...current,
     cars,
-    homepage: {
-      ...current.homepage,
-      spotlightCarId: carId,
-    },
+    homepage: nextHomepage,
   });
+  if (updatedCar) {
+    void dbUpsertCar(updatedCar, updatedIdx);
+  }
+  void dbUpsertSettings(nextHomepage);
 }
 
 export function addOfferToStore(offer: ShowroomOffer): void {
@@ -399,6 +486,7 @@ export function addOfferToStore(offer: ShowroomOffer): void {
     ...current,
     offers: [offer, ...current.offers],
   });
+  void dbUpsertOffer(offer);
 }
 
 export function updateOfferInStore(
@@ -406,27 +494,38 @@ export function updateOfferInStore(
   updates: Partial<ShowroomOffer>
 ): void {
   const current = getSnapshot();
-  writeState({
-    ...current,
-    offers: current.offers.map((offer) =>
-      offer.id === offerId ? { ...offer, ...updates } : offer
-    ),
+  let updatedOffer: ShowroomOffer | null = null;
+  const offers = current.offers.map((offer) => {
+    if (offer.id === offerId) {
+      updatedOffer = { ...offer, ...updates };
+      return updatedOffer;
+    }
+    return offer;
   });
+  writeState({ ...current, offers });
+  if (updatedOffer) {
+    void dbUpsertOffer(updatedOffer);
+  }
 }
 
 export function cycleOfferStatusInStore(offerId: string): OfferStatus {
   const current = getSnapshot();
   const order: OfferStatus[] = ["نشط", "مجدول", "متوقف"];
   let nextStatus: OfferStatus = "نشط";
+  let updatedOffer: ShowroomOffer | null = null;
 
   const offers = current.offers.map((offer) => {
     if (offer.id !== offerId) return offer;
     const idx = order.indexOf(offer.status);
     nextStatus = order[(idx + 1) % order.length];
-    return { ...offer, status: nextStatus };
+    updatedOffer = { ...offer, status: nextStatus };
+    return updatedOffer;
   });
 
   writeState({ ...current, offers });
+  if (updatedOffer) {
+    void dbUpsertOffer(updatedOffer);
+  }
   return nextStatus;
 }
 
@@ -436,6 +535,7 @@ export function deleteOfferFromStore(offerId: string): void {
     ...current,
     offers: current.offers.filter((offer) => offer.id !== offerId),
   });
+  void dbDeleteOffer(offerId);
 }
 
 export function addQuoteToStore(quote: QuoteRequest): void {
@@ -444,6 +544,7 @@ export function addQuoteToStore(quote: QuoteRequest): void {
     ...current,
     quotes: [quote, ...current.quotes],
   });
+  void dbInsertQuote(quote);
 }
 
 export function logInquiryFromSite(params: {
@@ -472,6 +573,7 @@ export function logInquiryFromSite(params: {
     ...current,
     quotes: [newQuote, ...current.quotes].slice(0, 100),
   });
+  void dbInsertQuote(newQuote);
 }
 
 export function updateQuoteInStore(
@@ -485,6 +587,7 @@ export function updateQuoteInStore(
       q.id === quoteId ? { ...q, ...updates } : q
     ),
   });
+  void dbUpdateQuote(quoteId, updates);
 }
 
 export function deleteQuoteFromStore(quoteId: string): void {
@@ -493,6 +596,7 @@ export function deleteQuoteFromStore(quoteId: string): void {
     ...current,
     quotes: current.quotes.filter((q) => q.id !== quoteId),
   });
+  void dbDeleteQuote(quoteId);
 }
 
 export function importShowroomJson(jsonStr: string): boolean {
@@ -500,6 +604,7 @@ export function importShowroomJson(jsonStr: string): boolean {
     const parsed = JSON.parse(jsonStr) as Partial<ShowroomState>;
     const sanitized = sanitizeState(parsed);
     writeState(sanitized);
+    void dbSyncFullState(sanitized);
     return true;
   } catch {
     return false;
@@ -508,4 +613,5 @@ export function importShowroomJson(jsonStr: string): boolean {
 
 export function resetShowroomToDefaults(): void {
   writeState(DEFAULT_SHOWROOM_STATE);
+  void dbSyncFullState(DEFAULT_SHOWROOM_STATE);
 }

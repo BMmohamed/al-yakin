@@ -1,17 +1,23 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CheckCircle2, Lock, Menu, Plus, X } from "lucide-react";
+import { CheckCircle2, Database, Lock, Menu, Plus, ShieldCheck, X } from "lucide-react";
 import { AdminKpiRow } from "@/components/admin/AdminKpiRow";
 import { AdminSidebar, type AdminTabKey } from "@/components/admin/AdminSidebar";
 import { CarsManagementView } from "@/components/admin/CarsManagementView";
+import { DatabaseStatusCard } from "@/components/admin/DatabaseStatusCard";
 import { HomepageEditorView } from "@/components/admin/HomepageEditorView";
 import { OffersView } from "@/components/admin/OffersView";
 import { QuotesView } from "@/components/admin/QuotesView";
 import { ShowroomSettingsView } from "@/components/admin/ShowroomSettingsView";
 import { LUXURY_EASE } from "@/components/common/Motion";
-import { useShowroomStore } from "@/lib/showroomStore";
+import {
+  refreshShowroomFromSupabase,
+  useShowroomStore,
+} from "@/lib/showroomStore";
+import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 
 const VIEW_TITLES: Record<AdminTabKey, string> = {
   cars: "إدارة السيارات والمخزون",
@@ -35,6 +41,71 @@ export default function AdminDashboardPage() {
   const [isLocked, setIsLocked] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState(false);
+
+  const [authChecking, setAuthChecking] = useState(isSupabaseConfigured);
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginSubmitting, setLoginSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let isMounted = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!isMounted) return;
+      const email = data.session?.user?.email ?? null;
+      setSessionEmail(email);
+      setAuthChecking(false);
+      if (email) {
+        void refreshShowroomFromSupabase();
+      }
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const email = session?.user?.email ?? null;
+      setSessionEmail(email);
+      if (email) {
+        void refreshShowroomFromSupabase();
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleSupabaseLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase) return;
+    setLoginSubmitting(true);
+    setLoginError(null);
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: loginEmail.trim(),
+      password: loginPassword,
+    });
+
+    setLoginSubmitting(false);
+
+    if (error) {
+      setLoginError("البريد الإلكتروني أو كلمة المرور غير صحيحة.");
+      return;
+    }
+
+    setLoginPassword("");
+    showToast("تم تسجيل الدخول والاتصال بقاعدة بيانات Supabase بنجاح.");
+  };
+
+  const handleSignOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setSessionEmail(null);
+  };
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -72,6 +143,92 @@ export default function AdminDashboardPage() {
     store.cars.find((c) => c.id === store.homepage.spotlightCarId) ??
     store.cars[0];
 
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-navy-900 text-white flex flex-col items-center justify-center gap-3 p-6">
+        <Database className="w-8 h-8 text-gold-400 animate-pulse" />
+        <p className="text-sm font-bold text-white/85">
+          جاري التحقق من جلسة الإدارة والاتصال بـ Supabase...
+        </p>
+      </div>
+    );
+  }
+
+  if (isSupabaseConfigured && !sessionEmail) {
+    return (
+      <div className="min-h-screen bg-navy-900 flex items-center justify-center p-4">
+        <form
+          onSubmit={handleSupabaseLogin}
+          className="w-full max-w-md bg-white rounded-3xl p-7 sm:p-8 border border-gold-500/45 shadow-2xl space-y-5"
+        >
+          <div className="text-center space-y-2">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-navy-900 text-gold-400 flex items-center justify-center border border-gold-500/40">
+              <ShieldCheck className="w-7 h-7" />
+            </div>
+            <h1 className="text-xl font-extrabold text-navy-900">
+              تسجيل دخول إدارة اليقين
+            </h1>
+            <p className="text-xs text-[#44474E] leading-relaxed">
+              سجّل الدخول بحساب المشرف المرتبط بـ Supabase لإدارة السيارات
+              والأسعار وطلبات العملاء بشكل مباشر.
+            </p>
+          </div>
+
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-bold text-navy-900">
+              البريد الإلكتروني للمشرف
+            </span>
+            <input
+              type="email"
+              dir="ltr"
+              required
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder="admin@alyaqeen.sy"
+              className="w-full rounded-xl bg-surface border border-border-subtle font-latin text-sm py-3 px-3.5 focus:outline-none focus:border-gold-500"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-bold text-navy-900">كلمة المرور</span>
+            <input
+              type="password"
+              dir="ltr"
+              required
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full rounded-xl bg-surface border border-border-subtle font-latin text-sm py-3 px-3.5 focus:outline-none focus:border-gold-500"
+            />
+          </label>
+
+          {loginError && (
+            <p className="text-xs font-bold text-rose-600 text-center">
+              {loginError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loginSubmitting}
+            className="w-full py-3.5 rounded-xl bg-navy-900 text-white border border-gold-500 hover:bg-navy-800 font-extrabold text-sm transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            {loginSubmitting ? "جاري تسجيل الدخول..." : "دخول لوحة الإدارة"}
+          </button>
+
+          <div className="pt-2 border-t border-border-subtle text-center">
+            <Link
+              href="/"
+              className="text-xs font-bold text-gold-600 hover:text-navy-900"
+            >
+              العودة إلى واجهة الموقع الرئيسية ←
+            </Link>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-surface text-navy-900">
       {/* Persistent Deep Navy Sidebar (Right in RTL) */}
@@ -84,6 +241,8 @@ export default function AdminDashboardPage() {
         isMobileOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onLockScreen={() => setIsLocked(true)}
+        adminEmail={sessionEmail}
+        onSignOut={isSupabaseConfigured ? handleSignOut : undefined}
       />
 
       {/* Main Dashboard Workspace */}
@@ -170,6 +329,11 @@ export default function AdminDashboardPage() {
                 ? `${spotlightCar.brand} ${spotlightCar.model}`
                 : "غير محدد"
             }
+          />
+
+          <DatabaseStatusCard
+            adminEmail={sessionEmail}
+            onNotify={showToast}
           />
 
           <AnimatePresence mode="wait">
