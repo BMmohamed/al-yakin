@@ -133,6 +133,7 @@ export function CarsManagementView({
     createDefaultMatrixRows()
   );
   const [editingCarId, setEditingCarId] = useState<string | null>(null);
+  const [isCustomBrand, setIsCustomBrand] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [brandFilter, setBrandFilter] = useState("الكل");
   const [visibilityFilter, setVisibilityFilter] = useState<
@@ -151,7 +152,20 @@ export function CarsManagementView({
   }, [formFocusTrigger]);
 
   const handleBrandChange = (arabicBrand: string) => {
+    if (arabicBrand === "أخرى") {
+      setIsCustomBrand(true);
+      setForm((prev) => ({
+        ...prev,
+        brand: BRAND_PRESETS.some((b) => b.ar === prev.brand) ? "" : prev.brand,
+        brandEn: BRAND_PRESETS.some((b) => b.en === prev.brandEn)
+          ? ""
+          : prev.brandEn,
+      }));
+      return;
+    }
+
     const matched = BRAND_PRESETS.find((b) => b.ar === arabicBrand);
+    setIsCustomBrand(false);
     setForm((prev) => ({
       ...prev,
       brand: arabicBrand,
@@ -223,6 +237,7 @@ export function CarsManagementView({
     }
 
     setEditingCarId(car.id);
+    setIsCustomBrand(!BRAND_PRESETS.some((b) => b.ar === car.brand));
     setForm({
       modelAr: car.modelAr,
       model: car.model,
@@ -254,6 +269,7 @@ export function CarsManagementView({
 
   const resetForm = () => {
     setEditingCarId(null);
+    setIsCustomBrand(false);
     setForm(EMPTY_FORM);
     setMatrixRows(createDefaultMatrixRows());
   };
@@ -540,29 +556,43 @@ export function CarsManagementView({
             </label>
 
             <div className="grid grid-cols-2 gap-2.5">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-bold text-navy-900">الماركة</span>
-                <select
-                  value={
-                    BRAND_PRESETS.some((b) => b.ar === form.brand)
-                      ? form.brand
-                      : "أخرى"
-                  }
-                  onChange={(e) => {
-                    if (e.target.value !== "أخرى") {
-                      handleBrandChange(e.target.value);
+              <div className="flex flex-col gap-1.5">
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-navy-900">الماركة</span>
+                  <select
+                    value={
+                      !isCustomBrand &&
+                      BRAND_PRESETS.some((b) => b.ar === form.brand)
+                        ? form.brand
+                        : "أخرى"
                     }
-                  }}
-                  className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm py-2.5 px-3 focus:outline-none focus:border-gold-500"
-                >
-                  {BRAND_PRESETS.map((b) => (
-                    <option key={b.en} value={b.ar}>
-                      {b.ar}
-                    </option>
-                  ))}
-                  <option value="أخرى">ماركة مخصصة</option>
-                </select>
-              </label>
+                    onChange={(e) => handleBrandChange(e.target.value)}
+                    className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm py-2.5 px-3 focus:outline-none focus:border-gold-500"
+                  >
+                    {BRAND_PRESETS.map((b) => (
+                      <option key={b.en} value={b.ar}>
+                        {b.ar}
+                      </option>
+                    ))}
+                    <option value="أخرى">ماركة مخصصة</option>
+                  </select>
+                </label>
+
+                {(isCustomBrand ||
+                  !BRAND_PRESETS.some((b) => b.ar === form.brand)) && (
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={form.brand}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, brand: e.target.value }))
+                    }
+                    placeholder="اكتب اسم الماركة (مثال: تويوتا)"
+                    className="w-full rounded-lg bg-surface border border-gold-500 text-navy-900 text-sm py-2 px-3 focus:outline-none focus:ring-1 focus:ring-gold-500"
+                  />
+                )}
+              </div>
 
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-bold text-navy-900">
@@ -576,7 +606,7 @@ export function CarsManagementView({
                   onChange={(e) =>
                     setForm((p) => ({ ...p, brandEn: e.target.value }))
                   }
-                  placeholder="JETOUR"
+                  placeholder="TOYOTA"
                   className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 font-latin text-sm py-2.5 px-3 focus:outline-none focus:border-gold-500"
                 />
               </label>
