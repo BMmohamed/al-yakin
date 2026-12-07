@@ -248,7 +248,7 @@ export function BrandStrip() {
               id="brands-strip-heading"
               className="text-sm font-bold text-navy-900"
             >
-              أبرز الماركات العالمية والحديثة في المعرض
+              أبرز الماركات في المعرض
             </h2>
           </div>
           <span className="font-latin text-[11px] font-bold tracking-[0.2em] uppercase text-gold-600">

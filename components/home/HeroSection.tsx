@@ -1,8 +1,7 @@
 "use client";
 
-import { FormEvent, MouseEvent, useRef, useState } from "react";
+import { MouseEvent, useRef } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import {
   motion,
   useMotionValue,
@@ -13,43 +12,13 @@ import {
 } from "framer-motion";
 import {
   ArrowLeft,
-  Award,
   MessageCircle,
-  Search,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { LUXURY_EASE } from "@/components/common/Motion";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import { getGeneralInquiryWhatsAppUrl } from "@/lib/whatsapp";
-
-const BRAND_OPTIONS = [
-  { value: "all", label: "جميع الماركات" },
-  { value: "jetour", label: "جيتور (Jetour)" },
-  { value: "chery", label: "شيري (Chery)" },
-  { value: "changan", label: "شانجان (Changan)" },
-  { value: "mg", label: "إم جي (MG)" },
-  { value: "geely", label: "جيلي (Geely)" },
-  { value: "kaiyi", label: "كايي (Kaiyi)" },
-  { value: "byd", label: "بي واي دي (BYD)" },
-  { value: "haval", label: "هافال (Haval)" },
-] as const;
-
-const CATEGORY_OPTIONS = [
-  { value: "all", label: "جميع الفئات" },
-  { value: "SUV", label: "دفع رباعي SUV" },
-  { value: "Luxury", label: "فئة فاخرة" },
-  { value: "Coupe", label: "كوبيه رياضية" },
-  { value: "Sedan", label: "سيدان" },
-  { value: "Executive", label: "عائلية تنفيذية" },
-] as const;
-
-const BUDGET_OPTIONS = [
-  { value: "all", label: "جميع الميزانيات" },
-  { value: "under-20", label: "أقل من 20,000 دولار" },
-  { value: "20-30", label: "20,000 – 30,000 دولار" },
-  { value: "above-30", label: "أكثر من 30,000 دولار" },
-] as const;
 
 const textStagger = {
   hidden: {},
@@ -74,13 +43,8 @@ const textItem = {
 };
 
 export function HeroSection() {
-  const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const heroStageRef = useRef<HTMLElement>(null);
-
-  const [brand, setBrand] = useState("all");
-  const [category, setCategory] = useState("all");
-  const [budget, setBudget] = useState("all");
   const { homepage } = useShowroomStore();
 
   const whatsappUrl = getGeneralInquiryWhatsAppUrl(homepage.whatsappNumber);
@@ -114,20 +78,10 @@ export function HeroSection() {
     pointerY.set(0);
   };
 
-  const handleFilterSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const params = new URLSearchParams();
-    if (brand !== "all") params.set("brand", brand);
-    if (category !== "all") params.set("category", category);
-    if (budget !== "all") params.set("budget", budget);
-    const query = params.toString();
-    router.push(`/cars${query ? `?${query}` : ""}`);
-  };
-
   return (
     <section ref={heroStageRef} className="relative bg-surface">
       {/* Deep Navy Full-Height Studio Hero */}
-      <div className="relative overflow-hidden bg-navy-900 text-white min-h-[calc(100vh-5rem)] flex items-center pb-24 lg:pb-28 pt-10 lg:pt-12">
+      <div className="relative overflow-hidden bg-navy-900 text-white min-h-[calc(100vh-5rem)] flex items-center pb-12 lg:pb-16 pt-10 lg:pt-12">
         {/* Golden Radial Ambient Lighting */}
         <div
           aria-hidden="true"
@@ -181,13 +135,6 @@ export function HeroSection() {
             animate={prefersReducedMotion ? undefined : "visible"}
             className="lg:col-span-5 flex flex-col items-start gap-6"
           >
-            <motion.div variants={prefersReducedMotion ? undefined : textItem}>
-              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-navy-800/90 text-gold-400 border border-gold-500/40 text-xs sm:text-sm font-bold shadow-sm">
-                <Award className="w-4 h-4 text-gold-400" aria-hidden="true" />
-                <span>{homepage.heroBadge}</span>
-              </span>
-            </motion.div>
-
             <motion.h1
               variants={prefersReducedMotion ? undefined : textItem}
               className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold text-white leading-[1.2] tracking-tight"
@@ -395,78 +342,6 @@ export function HeroSection() {
             </motion.div>
           </div>
         </div>
-      </div>
-
-      {/* Overlapping Floating White Quick-Filter Bar */}
-      <div className="relative z-20 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12 lg:-mt-14 pb-8">
-        <motion.form
-          onSubmit={handleFilterSubmit}
-          initial={prefersReducedMotion ? undefined : { opacity: 0, y: 24 }}
-          animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.25, ease: LUXURY_EASE }}
-          aria-label="البحث السريع عن السيارات الحديثة"
-          className="bg-surface-card rounded-2xl p-5 sm:p-6 border border-border-subtle shadow-[0_20px_50px_-14px_rgba(11,30,62,0.16)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
-        >
-          {/* Brand Select */}
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-bold text-[#44474E]">الماركة</span>
-            <select
-              name="brand"
-              value={brand}
-              onChange={(e) => setBrand(e.target.value)}
-              className="w-full h-11 rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm font-semibold px-3.5 focus:outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20 transition-colors"
-            >
-              {BRAND_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {/* Category Select */}
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-bold text-[#44474E]">الفئة</span>
-            <select
-              name="category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full h-11 rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm font-semibold px-3.5 focus:outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20 transition-colors"
-            >
-              {CATEGORY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {/* Budget Select */}
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-bold text-[#44474E]">الميزانية</span>
-            <select
-              name="budget"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-              className="w-full h-11 rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm font-semibold px-3.5 focus:outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20 transition-colors"
-            >
-              {BUDGET_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {/* Submit Search Button */}
-          <button
-            type="submit"
-            className="w-full h-11 inline-flex items-center justify-center gap-2 px-6 rounded-lg bg-navy-900 text-white font-bold text-sm border border-gold-500/70 hover:bg-navy-800 hover:border-gold-400 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
-          >
-            <Search className="w-4 h-4 text-gold-400" aria-hidden="true" />
-            <span>بحث</span>
-          </button>
-        </motion.form>
       </div>
     </section>
   );

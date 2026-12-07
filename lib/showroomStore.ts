@@ -41,7 +41,7 @@ export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
   heroTitlePrefix: "فخامة الجديد..",
   heroTitleHighlight: "بثقة اليقين",
   heroSubtitle:
-    "نخبة أحدث السيارات الحديثة والهجينة الجديدة كلياً في السوق السوري، بفحص شامل وتجهيزات تقنية فائقة وتسليم فوري.",
+    "تشكيلة مختارة من أحدث السيارات الحديثة والهجينة في السوق السوري، بفحص فني شامل وضمان معتمد وتسليم فوري.",
   heroCtaText: "تصفح السيارات الجديدة",
   heroImage: "/images/hero-car.png",
   heroCarModelLabel: "GEELY MONJARO 2026",
@@ -151,7 +151,12 @@ let cachedRawJson: string | null = null;
 let cachedState: ShowroomState = DEFAULT_SHOWROOM_STATE;
 
 function cleanLegacyText(value: string): string {
-  return value
+  const cleaned = value
+    .replace(
+      /نخبة أحدث السيارات الصينية والهجينة الجديدة كلياً[^.]*\./g,
+      "تشكيلة مختارة من أحدث السيارات الحديثة والهجينة في السوق السوري، بفحص فني شامل وضمان معتمد وتسليم فوري."
+    )
+    .replace(/السيارات الصينية/g, "السيارات الحديثة")
     .replace(/أصفار\s*2026/g, "موديل 2026")
     .replace(/بعداد\s*(?:أصفار\s*)?0\s*(?:كم|km)\s*/gi, "")
     .replace(/\(\s*(?:أصفار\s*)?0\s*(?:كم|km)\s*\)/gi, "")
@@ -160,6 +165,7 @@ function cleanLegacyText(value: string): string {
     .replace(/صفر\s*(?:كيلومتر|كم|km)/gi, "جديد")
     .replace(/\s{2,}/g, " ")
     .trim();
+  return cleaned;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {

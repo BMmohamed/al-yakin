@@ -188,7 +188,7 @@ INSERT INTO public.al_yaqeen_settings (id, config) VALUES (
     "heroBadge": "معرض السيارات الحديثة — موديل 2026",
     "heroTitlePrefix": "فخامة الجديد..",
     "heroTitleHighlight": "بثقة اليقين",
-    "heroSubtitle": "نخبة أحدث السيارات الحديثة والهجينة الجديدة كلياً في السوق السوري، بفحص شامل وتجهيزات تقنية فائقة وتسليم فوري.",
+    "heroSubtitle": "تشكيلة مختارة من أحدث السيارات الحديثة والهجينة في السوق السوري، بفحص فني شامل وضمان معتمد وتسليم فوري.",
     "heroCtaText": "تصفح السيارات الجديدة",
     "heroImage": "/images/hero-car.png",
     "heroCarModelLabel": "GEELY MONJARO 2026",
