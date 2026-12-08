@@ -17,7 +17,7 @@ import {
   formatCarSpecsSummary,
   getCarInquiryWhatsAppUrl,
 } from "@/lib/whatsapp";
-import { CAR_CATEGORY_LABELS, type Car } from "@/types/car";
+import { getCarCategoryLabel, type Car } from "@/types/car";
 
 interface CarCardProps {
   car: Car;
@@ -170,7 +170,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
               </Link>
             </h3>
             <span className="hidden sm:inline text-[11px] font-semibold text-[#44474E] shrink-0">
-              {CAR_CATEGORY_LABELS[car.category]}
+              {getCarCategoryLabel(car.category)}
             </span>
           </header>
 

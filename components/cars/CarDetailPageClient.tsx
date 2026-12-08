@@ -27,7 +27,7 @@ import {
   formatCarSpecsSummary,
   getCarInquiryWhatsAppUrl,
 } from "@/lib/whatsapp";
-import { CAR_CATEGORY_LABELS, type Car } from "@/types/car";
+import { getCarCategoryLabel, type Car } from "@/types/car";
 
 interface CarDetailPageClientProps {
   slug: string;
@@ -404,7 +404,7 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
                   {topBadgeLabel}
                 </span>
                 <span className="px-3 py-1 rounded-full bg-surface border border-border-subtle text-xs font-bold text-[#44474E]">
-                  {CAR_CATEGORY_LABELS[car.category]}
+                  {getCarCategoryLabel(car.category)}
                 </span>
               </div>
 

@@ -10,7 +10,7 @@ import {
   formatCarSpecsSummary,
   getCarInquiryWhatsAppUrl,
 } from "@/lib/whatsapp";
-import { CAR_CATEGORY_LABELS } from "@/types/car";
+import { getCarCategoryLabel } from "@/types/car";
 
 export function CompareTwoCarsSection() {
   const { cars, homepage } = useShowroomStore();
@@ -76,8 +76,8 @@ export function CompareTwoCarsSection() {
     [
       {
         label: "الماركة والتصنيف",
-        valueA: `${carA.brand} • ${CAR_CATEGORY_LABELS[carA.category]}`,
-        valueB: `${carB.brand} • ${CAR_CATEGORY_LABELS[carB.category]}`,
+        valueA: `${carA.brand} • ${getCarCategoryLabel(carA.category)}`,
+        valueB: `${carB.brand} • ${getCarCategoryLabel(carB.category)}`,
       },
       {
         label: "المحرك",

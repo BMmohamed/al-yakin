@@ -34,6 +34,7 @@ import { convertImageFileToWebp } from "@/lib/imageUtils";
 import type { AdminCar } from "@/types/admin";
 import {
   CAR_CATEGORY_LABELS,
+  getCarCategoryLabel,
   type CarBadge,
   type CarCategory,
   type CarComparisonRow,
@@ -561,7 +562,7 @@ export function CarsManagementView({
       car.modelAr,
       car.brand,
       car.model,
-      CAR_CATEGORY_LABELS[car.category],
+      getCarCategoryLabel(car.category),
       car.trims[0]?.price ?? car.startingPrice,
       car.trims[1]?.price ?? "",
       car.trims[2]?.price ?? "",
@@ -719,27 +720,43 @@ export function CarsManagementView({
               </label>
             </div>
 
-            <label className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5">
               <span className="text-xs font-bold text-navy-900">الفئة</span>
               <select
-                value={form.category}
-                onChange={(e) =>
+                value={
+                  form.category in CAR_CATEGORY_LABELS
+                    ? form.category
+                    : "__custom__"
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
                   setForm((p) => ({
                     ...p,
-                    category: e.target.value as CarCategory,
-                  }))
-                }
+                    category: val === "__custom__" ? "" : val,
+                  }));
+                }}
                 className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 text-sm py-2.5 px-3 focus:outline-none focus:border-gold-500"
               >
-                {(Object.keys(CAR_CATEGORY_LABELS) as CarCategory[]).map(
-                  (cat) => (
-                    <option key={cat} value={cat}>
-                      {CAR_CATEGORY_LABELS[cat]}
-                    </option>
-                  )
-                )}
+                {Object.keys(CAR_CATEGORY_LABELS).map((cat) => (
+                  <option key={cat} value={cat}>
+                    {CAR_CATEGORY_LABELS[cat]}
+                  </option>
+                ))}
+                <option value="__custom__">أخرى (إضافة فئة مخصصة)</option>
               </select>
-            </label>
+              {!(form.category in CAR_CATEGORY_LABELS) && (
+                <input
+                  type="text"
+                  required
+                  value={form.category}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, category: e.target.value }))
+                  }
+                  placeholder="اكتب اسم الفئة (مثلاً: هاتشباك، بيك أب، فان)..."
+                  className="w-full rounded-lg bg-white border border-gold-500/60 text-navy-900 text-sm py-2 px-3 focus:outline-none focus:border-gold-500"
+                />
+              )}
+            </div>
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -1572,7 +1589,7 @@ export function CarsManagementView({
                     </td>
 
                     <td className="py-3.5 px-4 text-xs font-semibold text-[#44474E]">
-                      {CAR_CATEGORY_LABELS[car.category]}
+                      {getCarCategoryLabel(car.category)}
                     </td>
 
                     <td className="py-3.5 px-4">

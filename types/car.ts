@@ -1,4 +1,4 @@
-export type CarCategory = "SUV" | "Sedan" | "Luxury" | "Coupe" | "Executive";
+export type CarCategory = string;
 
 export type CarBadge = "" | "وصل حديثاً" | "موديل 2026" | "الأكثر طلباً";
 
@@ -66,10 +66,14 @@ export interface Car {
   isFeatured: boolean;
 }
 
-export const CAR_CATEGORY_LABELS: Record<CarCategory, string> = {
+export const CAR_CATEGORY_LABELS: Record<string, string> = {
   SUV: "دفع رباعي SUV",
   Sedan: "سيدان",
   Luxury: "فئة فاخرة",
   Coupe: "كوبيه رياضية",
   Executive: "عائلية تنفيذية",
 };
+
+export function getCarCategoryLabel(category: string): string {
+  return CAR_CATEGORY_LABELS[category] ?? category;
+}

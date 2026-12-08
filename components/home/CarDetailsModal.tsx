@@ -18,7 +18,7 @@ import { LUXURY_EASE } from "@/components/common/Motion";
 import { SmoothGalleryStage } from "@/components/common/SmoothGalleryStage";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
 import { getCarGalleryImages } from "@/lib/carGallery";
-import { CAR_CATEGORY_LABELS, type Car } from "@/types/car";
+import { getCarCategoryLabel, type Car } from "@/types/car";
 
 interface CarDetailsModalProps {
   car: Car | null;
@@ -301,7 +301,7 @@ function CarDetailsModalContent({
                       </span>
                     )}
                     <span className="text-xs font-bold text-[#44474E]">
-                      {CAR_CATEGORY_LABELS[car.category]}
+                      {getCarCategoryLabel(car.category)}
                     </span>
                   </div>
 
