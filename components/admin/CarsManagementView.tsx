@@ -78,6 +78,8 @@ interface CarFormState {
   hasWarranty: boolean;
   warranty: string;
   hidePrice: boolean;
+  featuresTitle: string;
+  description: string;
   stdEnabled: boolean;
   midEnabled: boolean;
   fullEnabled: boolean;
@@ -105,6 +107,8 @@ const EMPTY_FORM: CarFormState = {
   hasWarranty: false,
   warranty: "",
   hidePrice: false,
+  featuresTitle: "",
+  description: "",
   stdEnabled: true,
   midEnabled: true,
   fullEnabled: true,
@@ -339,6 +343,8 @@ export function CarsManagementView({
       hasWarranty: Boolean(car.warranty?.trim()),
       warranty: car.warranty ?? "",
       hidePrice: Boolean(car.hidePrice),
+      featuresTitle: car.featuresTitle ?? "",
+      description: car.description ?? "",
       stdEnabled: Boolean(stdTrim),
       midEnabled: Boolean(midTrim),
       fullEnabled: Boolean(fullTrim),
@@ -476,6 +482,8 @@ export function CarsManagementView({
         startingPrice: minPrice,
         warranty: finalWarranty,
         hidePrice: form.hidePrice,
+        featuresTitle: form.featuresTitle.trim(),
+        description: form.description.trim(),
         badge: form.badge,
         trims,
         comparisonRows,
@@ -513,6 +521,8 @@ export function CarsManagementView({
       currency: "دولار",
       warranty: finalWarranty,
       hidePrice: form.hidePrice,
+      featuresTitle: form.featuresTitle.trim(),
+      description: form.description.trim(),
       badge: form.badge,
       trims,
       comparisonRows,
@@ -822,6 +832,49 @@ export function CarsManagementView({
                   بدون ضمان (فعّل الخيار أعلاه لإضافة ضمان لهذه السيارة)
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Vehicle Features Title & Bio / Description */}
+          <div className="p-4 rounded-xl bg-surface border border-border-subtle space-y-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-navy-900">
+                وصف السيارة والميزات (اختياري)
+              </h3>
+              <span className="text-[11px] text-[#44474E] font-semibold">
+                يظهر العنوان والوصف (البايو) في صفحة تفاصيل السيارة لإبراز مزاياها للزبون.
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-bold text-navy-900">
+                  عنوان الميزات
+                </span>
+                <input
+                  type="text"
+                  value={form.featuresTitle}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, featuresTitle: e.target.value }))
+                  }
+                  placeholder="مثال: تصميم عصري واقتصادي مثالي للعائلة والمدينة"
+                  className="w-full rounded-lg bg-white border border-border-subtle text-navy-900 text-sm py-2.5 px-3 focus:outline-none focus:border-gold-500"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-bold text-navy-900">
+                  الوصف أو البايو
+                </span>
+                <textarea
+                  rows={3}
+                  value={form.description}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, description: e.target.value }))
+                  }
+                  placeholder="اكتب وصفاً تفصيلياً أو نبذة عن السيارة، حالتها، وتجهيزاتها..."
+                  className="w-full rounded-lg bg-white border border-border-subtle text-navy-900 text-sm py-2.5 px-3 leading-relaxed focus:outline-none focus:border-gold-500 resize-y"
+                />
+              </label>
             </div>
           </div>
 

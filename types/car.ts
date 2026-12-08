@@ -61,6 +61,8 @@ export interface Car {
   gallery?: CarGalleryImage[];
   brochureUrl?: string;
   hidePrice?: boolean;
+  featuresTitle?: string;
+  description?: string;
   isFeatured: boolean;
 }
 

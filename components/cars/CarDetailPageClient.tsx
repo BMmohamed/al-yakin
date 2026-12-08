@@ -235,6 +235,21 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
               )}
             </div>
 
+            {(car.featuresTitle?.trim() || car.description?.trim()) && (
+              <div className="rounded-xl bg-surface/80 p-4 border border-border-subtle space-y-1.5">
+                {car.featuresTitle?.trim() && (
+                  <h2 className="text-base sm:text-lg font-extrabold text-navy-900 leading-snug">
+                    {car.featuresTitle}
+                  </h2>
+                )}
+                {car.description?.trim() && (
+                  <p className="text-sm sm:text-base text-[#44474E] leading-relaxed whitespace-pre-line">
+                    {car.description}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Color Picker */}
             <div className="space-y-3">
               <div className="flex items-center justify-between text-sm sm:text-base">

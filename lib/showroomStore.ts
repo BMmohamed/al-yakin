@@ -214,6 +214,10 @@ function sanitizeState(parsed: Partial<ShowroomState>): ShowroomState {
             : undefined,
           brochureUrl: sanitizeDocumentUrl(car.brochureUrl),
           hidePrice: Boolean(car.hidePrice),
+          featuresTitle:
+            typeof car.featuresTitle === "string" ? car.featuresTitle : "",
+          description:
+            typeof car.description === "string" ? car.description : "",
           isVisible: car.isVisible ?? true,
         }))
       : DEFAULT_SHOWROOM_STATE.cars;
