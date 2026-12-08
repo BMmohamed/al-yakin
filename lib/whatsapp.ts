@@ -82,39 +82,33 @@ export function getCarInquiryWhatsAppUrl({
   price,
   currency = "دولار",
   hidePrice = false,
-  specsSummary,
   phone,
 }: CarWhatsAppInquiryParams): string {
-  const lines = [
-    hidePrice
-      ? "السلام عليكم، أرغب في معرفة سعر السيارة:"
-      : "السلام عليكم، أرغب في طلب عرض سعر وتفاصيل الحجز للسيارة الجديدة:",
-    `• السيارة: ${brand} ${model} (${year})`,
-  ];
+  const normalizedBrand = brand.trim();
+  const normalizedModel = model.trim();
+  const baseName =
+    normalizedBrand && normalizedModel.startsWith(normalizedBrand)
+      ? normalizedModel
+      : [normalizedBrand, normalizedModel].filter(Boolean).join(" ").trim();
+  const trimPart =
+    trim && trim.trim() && !baseName.includes(trim.trim())
+      ? ` ${trim.trim()}`
+      : "";
+  const carFullName = `${baseName}${trimPart}`.trim();
+  const colorPart = color?.trim() ? ` باللون ${color.trim()}` : "";
 
-  if (specsSummary && specsSummary.trim()) {
-    lines.push(`• المواصفات: ${specsSummary.trim()}`);
+  if (hidePrice) {
+    const message = `السلام عليكم، أرغب في طلب عرض سعر وتفاصيل الحجز للسيارة ${carFullName} موديل ${year}${colorPart}، يرجى الإفادة بالسعر والتوفر الفوري وإجراءات التسليم.`;
+    return buildWhatsAppUrl(message, phone);
   }
 
-  if (trim) {
-    lines.push(`• الفئة: ${trim}`);
-  }
+  const pricePart =
+    typeof price === "number" && price > 0
+      ? `، السعر المعلن ${price.toLocaleString("en-US")} ${currency}`
+      : "";
 
-  if (color) {
-    lines.push(`• اللون المطلوب: ${color}`);
-  }
-
-  if (!hidePrice && typeof price === "number" && price > 0) {
-    lines.push(`• السعر المعلن: ${price.toLocaleString("en-US")} ${currency}`);
-  }
-
-  lines.push(
-    hidePrice
-      ? "يرجى تزويدي بالسعر النهائي."
-      : "يرجى إفادتي بالتوفر الفوري وإجراءات التسليم."
-  );
-
-  return buildWhatsAppUrl(lines.join("\n"), phone);
+  const message = `السلام عليكم، أرغب في طلب عرض سعر وتفاصيل الحجز للسيارة ${carFullName} موديل ${year}${colorPart}${pricePart}، يرجى الإفادة بالتوفر الفوري وإجراءات التسليم.`;
+  return buildWhatsAppUrl(message, phone);
 }
 
 export interface ContextualWhatsAppInquiry {
@@ -156,10 +150,10 @@ export function getContextualWhatsAppInquiry({
           brand: matchedCar.brand,
           model: modelWithoutDupBrand,
           year: matchedCar.year,
+          color: matchedCar.colors[0]?.name,
           price: matchedCar.startingPrice,
           currency: matchedCar.currency,
           hidePrice: matchedCar.hidePrice,
-          specsSummary: formatCarSpecsSummary(matchedCar.specs),
           phone,
         }),
         carName: displayName,
