@@ -83,14 +83,16 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
   return (
     <article className="group h-full bg-surface-card rounded-xl sm:rounded-2xl border border-border-subtle shadow-[0_12px_36px_-10px_rgba(11,30,62,0.08)] hover:border-gold-500 hover:shadow-[0_22px_50px_-14px_rgba(184,155,103,0.28)] transition-all duration-300 flex flex-col justify-between overflow-hidden">
       <div>
-        {/* Prominent Brand Header & Year / Warranty Row */}
+        {/* Prominent Borderless Brand Header & Year / Warranty Row */}
         <div className="px-2.5 sm:px-5 pt-2.5 sm:pt-4 pb-1.5 sm:pb-3 flex items-center justify-between gap-1.5 sm:gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-navy-900 text-gold-400 border border-gold-500/50 text-xs sm:text-sm font-extrabold tracking-wide shadow-xs whitespace-nowrap">
-            <span>{car.brand}</span>
-            <span className="hidden sm:inline font-latin text-[11px] font-bold text-white/80 uppercase">
-              • {car.brandEn}
+          <div className="inline-flex items-baseline gap-1.5 min-w-0">
+            <span className="text-sm sm:text-base font-black text-navy-900 truncate">
+              {car.brand}
             </span>
-          </span>
+            <span className="hidden sm:inline font-latin text-xs font-extrabold text-gold-600 tracking-[0.14em] uppercase">
+              {car.brandEn}
+            </span>
+          </div>
 
           {car.warranty?.trim() ? (
             <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-[#44474E]">
