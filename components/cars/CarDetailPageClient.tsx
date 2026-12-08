@@ -4,17 +4,21 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  Armchair,
   ArrowRight,
   Check,
+  ChevronLeft,
   Cog,
   Compass,
   Copy,
   Fuel,
   MessageCircle,
+  MonitorSmartphone,
   Share2,
+  Shield,
   ShieldCheck,
 } from "lucide-react";
-import { EngineIcon, HorseIcon } from "@/components/common/CarSpecIcons";
+import { EngineIcon } from "@/components/common/CarSpecIcons";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
 import { SmoothGalleryStage } from "@/components/common/SmoothGalleryStage";
 import { getCarGalleryImages } from "@/lib/carGallery";
@@ -23,10 +27,165 @@ import {
   formatCarSpecsSummary,
   getCarInquiryWhatsAppUrl,
 } from "@/lib/whatsapp";
-import { CAR_CATEGORY_LABELS } from "@/types/car";
+import { CAR_CATEGORY_LABELS, type Car } from "@/types/car";
 
 interface CarDetailPageClientProps {
   slug: string;
+}
+
+interface FeatureCategoryBuckets {
+  safety: string[];
+  cabin: string[];
+  tech: string[];
+}
+
+const SAFETY_KEYWORDS = [
+  "abs",
+  "ebd",
+  "esp",
+  "tpms",
+  "أمان",
+  "سلامة",
+  "وسائد",
+  "فرامل",
+  "مكابح",
+  "ثبات",
+  "انغلاق",
+  "رادار",
+  "عمياء",
+  "مسار",
+  "مرتفعات",
+  "كاميرا",
+  "كاميرات",
+  "حساسات",
+  "ركن",
+  "تصادم",
+  "حماية",
+  "محيطية",
+  "تثبيت",
+];
+
+const CABIN_KEYWORDS = [
+  "سقف",
+  "بانورام",
+  "فتحة",
+  "مقاعد",
+  "جلد",
+  "قماش",
+  "تكييف",
+  "مكيف",
+  "دخول",
+  "بصمة",
+  "مقود",
+  "باب",
+  "صندوق",
+  "تدفئة",
+  "تبريد",
+  "تهوية",
+  "ذاكرة",
+  "مرايا",
+  "ألكانتارا",
+  "مقصورة",
+  "مريحة",
+  "عائلية",
+  "راحة",
+  "تشغيل",
+];
+
+const TECH_KEYWORDS = [
+  "شاشة",
+  "شاشات",
+  "carplay",
+  "android",
+  "شاحن",
+  "لاسلكي",
+  "led",
+  "إضاءة",
+  "صوت",
+  "سماعة",
+  "سماعات",
+  "bose",
+  "sony",
+  "hud",
+  "snapdragon",
+  "autohold",
+  "auto hold",
+  "epb",
+  "كهربائية",
+  "مثبت سرعة",
+  "تفاعلي",
+  "ماتريكس",
+  "ذكية",
+  "ذكي",
+  "شحن",
+];
+
+function classifyFeature(text: string): "safety" | "cabin" | "tech" | null {
+  const lower = text.toLowerCase();
+  if (SAFETY_KEYWORDS.some((kw) => lower.includes(kw))) return "safety";
+  if (TECH_KEYWORDS.some((kw) => lower.includes(kw))) return "tech";
+  if (CABIN_KEYWORDS.some((kw) => lower.includes(kw))) return "cabin";
+  return null;
+}
+
+function buildCategorizedFeatures(
+  car: Car,
+  trimIdx: number
+): FeatureCategoryBuckets {
+  const trim = car.trims[trimIdx] ?? car.trims[0];
+  const collected: string[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (item: string) => {
+    const clean = item.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    collected.push(clean);
+  };
+
+  trim?.features.forEach(pushUnique);
+
+  if (car.comparisonRows && car.comparisonRows.length > 0) {
+    car.comparisonRows.forEach((row) => {
+      const val = row.values[trimIdx];
+      if (val === true) {
+        pushUnique(row.label);
+      } else if (typeof val === "string" && val.trim() && val.trim() !== "-") {
+        pushUnique(`${row.label}: ${val.trim()}`);
+      }
+    });
+  }
+
+  const buckets: FeatureCategoryBuckets = {
+    safety: [],
+    cabin: [],
+    tech: [],
+  };
+  const unclassified: string[] = [];
+
+  for (const item of collected) {
+    const cat = classifyFeature(item);
+    if (cat) {
+      buckets[cat].push(item);
+    } else {
+      unclassified.push(item);
+    }
+  }
+
+  for (const item of unclassified) {
+    const order: (keyof FeatureCategoryBuckets)[] = ["safety", "cabin", "tech"];
+    order.sort((a, b) => buckets[a].length - buckets[b].length);
+    buckets[order[0]].push(item);
+  }
+
+  // Cap each card to 5 clean bullets to preserve visual balance
+  buckets.safety = buckets.safety.slice(0, 5);
+  buckets.cabin = buckets.cabin.slice(0, 5);
+  buckets.tech = buckets.tech.slice(0, 5);
+
+  return buckets;
 }
 
 export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
@@ -74,7 +233,11 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
   };
 
   const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
-  const selectedTrim = car.trims[selectedTrimIdx] ?? car.trims[0];
+  const safeTrimIdx =
+    selectedTrimIdx < car.trims.length ? selectedTrimIdx : 0;
+  const selectedTrim = car.trims[safeTrimIdx] ?? car.trims[0];
+
+  const categorizedFeatures = buildCategorizedFeatures(car, safeTrimIdx);
 
   const whatsappUrl = getCarInquiryWhatsAppUrl({
     brand: car.brand,
@@ -99,33 +262,56 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
     }
   };
 
+  const topBadgeLabel = car.badge?.trim() || `جديد ${car.year} - أصفار`;
+
+  const featureCards = [
+    {
+      key: "safety",
+      title: "الأمان والثبات",
+      icon: Shield,
+      items: categorizedFeatures.safety,
+    },
+    {
+      key: "cabin",
+      title: "المقصورة والراحة",
+      icon: Armchair,
+      items: categorizedFeatures.cabin,
+    },
+    {
+      key: "tech",
+      title: "التقنية والإضاءة",
+      icon: MonitorSmartphone,
+      items: categorizedFeatures.tech,
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-surface pb-16">
-      {/* Top Breadcrumb Bar */}
+      {/* Top Breadcrumb & Share Bar */}
       <div className="bg-navy-900 text-white border-b border-gold-500/25">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
           <nav
             aria-label="مسار الصفحة"
-            className="flex items-center gap-2 text-sm sm:text-base text-white/80"
+            className="flex items-center gap-1.5 text-xs sm:text-sm text-white/75"
           >
             <Link href="/" className="hover:text-gold-400 transition-colors">
               الرئيسية
             </Link>
-            <span>/</span>
+            <ChevronLeft className="w-3.5 h-3.5 text-white/40 shrink-0" />
             <Link
               href="/cars"
               className="hover:text-gold-400 transition-colors"
             >
               السيارات
             </Link>
-            <span>/</span>
+            <ChevronLeft className="w-3.5 h-3.5 text-white/40 shrink-0" />
             <span className="text-gold-400 font-bold">{car.modelAr}</span>
           </nav>
 
           <button
             type="button"
             onClick={handleCopyShareLink}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-navy-800 border border-gold-500/35 text-xs font-bold text-white hover:border-gold-400 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-navy-800 border border-white/15 text-xs font-bold text-white hover:border-gold-400 transition-colors cursor-pointer"
           >
             {copiedLink ? (
               <>
@@ -136,7 +322,7 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
               <>
                 <Share2 className="w-3.5 h-3.5 text-gold-400" />
                 <span>مشاركة رابط السيارة</span>
-                <Copy className="w-3 h-3 opacity-70" />
+                <Copy className="w-3 h-3 opacity-65" />
               </>
             )}
           </button>
@@ -144,10 +330,11 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
       </div>
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Right in RTL: Multi-Angle Exterior + Interior Gallery */}
-          <div className="lg:col-span-7 space-y-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-12">
+        {/* Top Hero: Gallery + Vehicle Details Card */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+          {/* Right in RTL: Gallery Stage + Thumbnail Strip */}
+          <div className="lg:col-span-7 space-y-3.5">
             <SmoothGalleryStage
               imageKey={`${safeImageIdx}-${activeGalleryItem?.url ?? ""}`}
               src={activeGalleryItem?.url ?? "/images/cars/jetour-t2.jpg"}
@@ -164,97 +351,103 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
               containerClassName="aspect-[16/10] w-full rounded-2xl bg-navy-900 border border-border-subtle shadow-lg"
             >
               {gallery.length > 1 && (
-                <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full bg-navy-900/80 backdrop-blur-sm border border-white/15 font-latin text-[10px] font-bold text-white/95 tabular-nums">
+                <div
+                  dir="ltr"
+                  className="pointer-events-none absolute bottom-3 right-3 z-10 px-3 py-1 rounded-full bg-navy-900/80 backdrop-blur-sm border border-white/15 font-latin text-xs font-bold text-white/95 tabular-nums"
+                >
                   {safeImageIdx + 1} / {gallery.length}
                 </div>
               )}
             </SmoothGalleryStage>
 
-            {/* Single-Row Horizontal Gallery Slider */}
+            {/* Clean Horizontal Thumbnail Strip */}
             {gallery.length > 0 && (
-              <div className="bg-white rounded-2xl p-4 border border-border-subtle space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-extrabold text-navy-900">
-                    معرض الصور ({gallery.length}) — اسحب أو استخدم الأسهم للتنقل
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2.5 overflow-x-auto pb-1.5 snap-x">
-                  {gallery.map((item, idx) => {
-                    const isActive = idx === safeImageIdx;
-                    return (
-                      <button
-                        key={`${item.url}-${idx}`}
-                        type="button"
-                        onClick={() => {
-                          setSlideDirection(idx >= safeImageIdx ? 1 : -1);
-                          setSelectedImageIdx(idx);
-                        }}
-                        aria-label={item.label}
-                        className={`relative w-24 sm:w-28 aspect-[16/10] shrink-0 snap-start rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
-                          isActive
-                            ? "border-gold-500 ring-2 ring-gold-500/30"
-                            : "border-border-subtle opacity-75 hover:opacity-100"
-                        }`}
-                      >
-                        <Image
-                          src={item.url}
-                          alt={item.label}
-                          fill
-                          sizes="120px"
-                          unoptimized={/^(data:|https?:)/i.test(item.url)}
-                          className="object-cover"
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-1.5 snap-x">
+                {gallery.map((item, idx) => {
+                  const isActive = idx === safeImageIdx;
+                  return (
+                    <button
+                      key={`${item.url}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        setSlideDirection(idx >= safeImageIdx ? 1 : -1);
+                        setSelectedImageIdx(idx);
+                      }}
+                      aria-label={item.label}
+                      className={`relative w-24 sm:w-28 aspect-[16/10] shrink-0 snap-start rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
+                        isActive
+                          ? "border-navy-900 ring-2 ring-gold-500/40 shadow-sm"
+                          : "border-border-subtle opacity-80 hover:opacity-100"
+                      }`}
+                    >
+                      <Image
+                        src={item.url}
+                        alt={item.label}
+                        fill
+                        sizes="120px"
+                        unoptimized={/^(data:|https?:)/i.test(item.url)}
+                        className="object-cover"
+                      />
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Left in RTL: Vehicle Info, Color, Trim Selector & Actions */}
-          <div className="lg:col-span-5 bg-white rounded-2xl p-6 sm:p-8 border border-border-subtle shadow-[0_14px_40px_-14px_rgba(11,30,62,0.08)] space-y-6">
-            <div className="space-y-2.5 border-b border-border-subtle pb-5">
+          {/* Left in RTL: Vehicle Info, Color, Trim Selector, Specs Grid & WhatsApp CTA */}
+          <div className="lg:col-span-5 bg-white rounded-2xl p-6 sm:p-7 border border-border-subtle shadow-[0_14px_40px_-14px_rgba(11,30,62,0.08)] space-y-5">
+            {/* Top Badges + Model Title */}
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-latin text-sm font-bold uppercase tracking-widest text-gold-600">
-                  {car.brandEn} {car.model} • {car.year}
+                <span className="px-3 py-1 rounded-full bg-gold-100/90 border border-gold-500/35 text-xs font-extrabold text-gold-600">
+                  {topBadgeLabel}
                 </span>
-                <span className="px-3 py-1 rounded-md bg-surface text-sm font-bold text-navy-900">
+                <span className="px-3 py-1 rounded-full bg-surface border border-border-subtle text-xs font-bold text-[#44474E]">
                   {CAR_CATEGORY_LABELS[car.category]}
                 </span>
               </div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold text-navy-900 leading-tight">
-                {car.modelAr}
-              </h1>
-              {car.warranty?.trim() && (
-                <div className="inline-flex items-center gap-2 text-sm sm:text-base font-semibold text-[#44474E]">
-                  <ShieldCheck className="w-5 h-5 text-gold-600 shrink-0" />
-                  <span>{car.warranty}</span>
-                </div>
+
+              <div className="pt-1 space-y-1">
+                <p className="font-latin text-xs font-bold uppercase tracking-widest text-[#44474E]/75">
+                  {car.brandEn} {car.model} • {car.year}
+                </p>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 leading-tight">
+                  {car.modelAr}
+                </h1>
+              </div>
+            </div>
+
+            {/* Price Box */}
+            <div className="rounded-xl bg-surface/90 px-4 py-3.5 border border-border-subtle flex items-center justify-between gap-3">
+              <span className="text-xs sm:text-sm font-bold text-[#44474E]">
+                {car.hidePrice
+                  ? "السعر النقدي"
+                  : `سعر فئة (${selectedTrim?.name})`}
+              </span>
+              {car.hidePrice ? (
+                <span className="text-base sm:text-lg font-extrabold text-navy-900">
+                  السعر عند الطلب
+                </span>
+              ) : (
+                <p className="font-latin text-2xl sm:text-3xl font-extrabold text-navy-900 tabular-nums">
+                  {(selectedTrim?.price ?? car.startingPrice).toLocaleString(
+                    "en-US"
+                  )}{" "}
+                  <span className="font-sans text-sm font-bold text-[#44474E]">
+                    {car.currency}
+                  </span>
+                </p>
               )}
             </div>
 
-            {(car.featuresTitle?.trim() || car.description?.trim()) && (
-              <div className="rounded-xl bg-surface/80 p-4 border border-border-subtle space-y-1.5">
-                {car.featuresTitle?.trim() && (
-                  <h2 className="text-base sm:text-lg font-extrabold text-navy-900 leading-snug">
-                    {car.featuresTitle}
-                  </h2>
-                )}
-                {car.description?.trim() && (
-                  <p className="text-sm sm:text-base text-[#44474E] leading-relaxed whitespace-pre-line">
-                    {car.description}
-                  </p>
-                )}
-              </div>
-            )}
-
             {/* Color Picker */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-sm sm:text-base">
-                <span className="font-bold text-navy-900">اللون المختار</span>
-                <span className="font-semibold text-[#44474E]">
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-1.5 text-xs sm:text-sm">
+                <span className="text-[#44474E] font-medium">
+                  اللون المختار:
+                </span>
+                <span className="font-extrabold text-navy-900">
                   {selectedColor?.name}
                 </span>
               </div>
@@ -275,7 +468,7 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
                     }}
                     aria-label={color.name}
                     style={{ backgroundColor: color.hex }}
-                    className={`w-8 h-8 rounded-full border border-navy-900/20 cursor-pointer ${
+                    className={`w-7 h-7 rounded-full border border-navy-900/20 cursor-pointer transition-transform ${
                       idx === selectedColorIdx
                         ? "ring-2 ring-gold-500 ring-offset-2 scale-110"
                         : "opacity-80 hover:opacity-100"
@@ -285,15 +478,13 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
               </div>
             </div>
 
-            {/* Trim Picker */}
-            <div className="space-y-3">
-              <span className="text-sm sm:text-base font-bold text-navy-900 block">
-                {car.trims.length > 1
-                  ? "اختر الفئة لمعرفة السعر والتجهيزات"
-                  : "الفئة المتوفرة والتجهيزات"}
+            {/* Trim Segmented Picker */}
+            <div className="space-y-2">
+              <span className="text-xs font-bold text-[#44474E] block">
+                {car.trims.length > 1 ? "اختر الفئة" : "الفئة المتوفرة"}
               </span>
               <div
-                className={`grid gap-2.5 ${
+                className={`p-1 rounded-xl bg-surface border border-border-subtle grid gap-1 ${
                   car.trims.length === 1
                     ? "grid-cols-1"
                     : car.trims.length === 2
@@ -301,91 +492,87 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
                     : "grid-cols-3"
                 }`}
               >
-                {car.trims.map((trim, idx) => (
-                  <button
-                    key={trim.name}
-                    type="button"
-                    onClick={() => setSelectedTrimIdx(idx)}
-                    className={`py-3 px-3 rounded-xl text-sm sm:text-base font-bold border transition-all cursor-pointer ${
-                      idx === selectedTrimIdx
-                        ? "bg-navy-900 text-white border-gold-500"
-                        : "bg-surface text-navy-900 border-border-subtle hover:border-gold-500"
-                    }`}
-                  >
-                    {trim.name}
-                  </button>
-                ))}
+                {car.trims.map((trim, idx) => {
+                  const isActive = idx === safeTrimIdx;
+                  return (
+                    <button
+                      key={trim.name}
+                      type="button"
+                      onClick={() => setSelectedTrimIdx(idx)}
+                      className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                        isActive
+                          ? "bg-navy-900 text-white shadow-sm"
+                          : "text-[#44474E] hover:text-navy-900"
+                      }`}
+                    >
+                      {trim.name}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Price & Features Box */}
-            <div className="rounded-xl bg-surface p-5 border border-border-subtle space-y-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm sm:text-base font-bold text-[#44474E]">
-                  {car.hidePrice
-                    ? `فئة (${selectedTrim?.name})`
-                    : `سعر فئة (${selectedTrim?.name})`}
+            {/* 2x2 Technical Specs Mini Grid */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="p-3 rounded-xl bg-surface/80 border border-border-subtle flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-lg bg-white border border-border-subtle flex items-center justify-center shrink-0">
+                  <EngineIcon className="w-4 h-4 text-gold-600" />
                 </span>
-                {car.hidePrice ? (
-                  <span className="px-3.5 py-1.5 rounded-full bg-gold-100 text-navy-900 border border-gold-500/50 text-sm font-extrabold">
-                    السعر عند الطلب
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-semibold text-[#44474E]">
+                    المحرك
                   </span>
-                ) : (
-                  <p className="font-latin text-3xl sm:text-4xl font-extrabold text-navy-900 tabular-nums">
-                    {(selectedTrim?.price ?? car.startingPrice).toLocaleString(
-                      "en-US"
-                    )}{" "}
-                    <span className="font-sans text-base font-bold">
-                      {car.currency}
-                    </span>
-                  </p>
-                )}
+                  <span className="block font-latin text-xs font-extrabold text-navy-900 truncate">
+                    {car.specs.engine}
+                    {car.specs.horsepower ? ` • ${car.specs.horsepower}` : ""}
+                  </span>
+                </div>
               </div>
-              <ul className="space-y-2.5 text-sm sm:text-base text-navy-900 leading-relaxed pt-3 border-t border-border-subtle">
-                {selectedTrim?.features.map((feat) => (
-                  <li key={feat} className="flex items-start gap-2.5">
-                    <Check className="w-4 h-4 text-gold-600 shrink-0 mt-1" />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
 
-            {/* Technical Specs Mini Grid */}
-            <div className="grid grid-cols-2 gap-3 text-sm sm:text-base">
-              <div className="p-3.5 rounded-xl bg-surface border border-border-subtle flex items-center gap-2.5">
-                <EngineIcon className="w-5 h-5 text-gold-600 shrink-0" />
-                <span className="font-latin font-bold text-navy-900 truncate">
-                  {car.specs.engine}
+              <div className="p-3 rounded-xl bg-surface/80 border border-border-subtle flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-lg bg-white border border-border-subtle flex items-center justify-center shrink-0">
+                  <Cog className="w-4 h-4 text-gold-600" />
                 </span>
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-semibold text-[#44474E]">
+                    ناقل الحركة
+                  </span>
+                  <span className="block text-xs font-extrabold text-navy-900 truncate">
+                    {car.specs.transmission}
+                  </span>
+                </div>
               </div>
-              <div className="p-3.5 rounded-xl bg-surface border border-border-subtle flex items-center gap-2.5">
-                <HorseIcon className="w-5 h-5 text-gold-600 shrink-0" />
-                <span className="font-bold text-navy-900 truncate">
-                  {car.specs.horsepower}
+
+              <div className="p-3 rounded-xl bg-surface/80 border border-border-subtle flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-lg bg-white border border-border-subtle flex items-center justify-center shrink-0">
+                  <Compass className="w-4 h-4 text-gold-600" />
                 </span>
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-semibold text-[#44474E]">
+                    الدفع
+                  </span>
+                  <span className="block text-xs font-extrabold text-navy-900 truncate">
+                    {car.specs.driveType}
+                  </span>
+                </div>
               </div>
-              <div className="p-3.5 rounded-xl bg-surface border border-border-subtle flex items-center gap-2.5">
-                <Cog className="w-5 h-5 text-gold-600 shrink-0" />
-                <span className="font-bold text-navy-900 truncate">
-                  {car.specs.transmission}
+
+              <div className="p-3 rounded-xl bg-surface/80 border border-border-subtle flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-lg bg-white border border-border-subtle flex items-center justify-center shrink-0">
+                  <Fuel className="w-4 h-4 text-gold-600" />
                 </span>
-              </div>
-              <div className="p-3.5 rounded-xl bg-surface border border-border-subtle flex items-center gap-2.5">
-                <Compass className="w-5 h-5 text-gold-600 shrink-0" />
-                <span className="font-bold text-navy-900 truncate">
-                  {car.specs.driveType}
-                </span>
-              </div>
-              <div className="col-span-2 p-3.5 rounded-xl bg-surface border border-border-subtle flex items-center gap-2.5">
-                <Fuel className="w-5 h-5 text-gold-600 shrink-0" />
-                <span className="font-bold text-navy-900">
-                  نوع الوقود: {car.specs.fuel}
-                </span>
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-semibold text-[#44474E]">
+                    الوقود
+                  </span>
+                  <span className="block text-xs font-extrabold text-navy-900 truncate">
+                    {car.specs.fuel}
+                  </span>
+                </div>
               </div>
             </div>
 
-            {/* Single Direct WhatsApp CTA */}
+            {/* Direct WhatsApp CTA */}
             <a
               href={whatsappUrl}
               target="_blank"
@@ -402,36 +589,120 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
                   source: "صفحة السيارة المستقلة",
                 })
               }
-              className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-xl bg-navy-900 text-white border border-gold-500 hover:bg-navy-800 font-extrabold text-base transition-colors shadow-md"
+              className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-navy-900 text-white hover:bg-navy-800 font-extrabold text-sm sm:text-base transition-colors shadow-md"
             >
-              <MessageCircle className="w-5 h-5 text-gold-400" />
+              <MessageCircle className="w-5 h-5 text-gold-400 shrink-0" />
               <span>
                 {car.hidePrice
-                  ? "اطلب سعر هذه الفئة عبر واتساب"
-                  : "احجز هذه الفئة عبر واتساب"}
+                  ? `اطلب سعر فئة (${selectedTrim?.name}) عبر واتساب`
+                  : `احجز فئة (${selectedTrim?.name}) عبر واتساب`}
               </span>
             </a>
           </div>
         </div>
 
-        {/* Full Trim Comparison Table (Hidden when car has only 1 trim) */}
-        {car.trims.length > 1 && (
-          <section className="rounded-3xl bg-navy-900 text-white p-6 sm:p-8 border border-gold-500/35 shadow-xl space-y-5">
+        {/* Middle Section: Selected Trim Key Features & Specifications */}
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
-              <span className="text-sm font-bold text-gold-400">
-                المقارنة التفصيلية للفئات
+              <span className="text-xs font-bold text-gold-600 block">
+                تجهيزات الفئة المختارة
               </span>
-              <h2 className="text-xl sm:text-2xl font-extrabold text-white">
-                جدول مقارنة فئات {car.modelAr}
+              <h2 className="text-xl sm:text-2xl font-extrabold text-navy-900">
+                أبرز المزايا والمواصفات
               </h2>
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#44474E]">
+              <ShieldCheck className="w-4 h-4 text-gold-600 shrink-0" />
+              <span>
+                {car.warranty?.trim()
+                  ? `${car.warranty} — عداد 0 كم`
+                  : "ضمان الوكيل المعتمد — عداد 0 كم"}
+              </span>
+            </div>
+          </div>
+
+          {(car.featuresTitle?.trim() || car.description?.trim()) && (
+            <div className="rounded-2xl bg-white p-5 border border-border-subtle space-y-1.5 shadow-sm">
+              {car.featuresTitle?.trim() && (
+                <h3 className="text-sm sm:text-base font-extrabold text-navy-900">
+                  {car.featuresTitle}
+                </h3>
+              )}
+              {car.description?.trim() && (
+                <p className="text-xs sm:text-sm text-[#44474E] leading-relaxed whitespace-pre-line">
+                  {car.description}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {featureCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <div
+                  key={card.key}
+                  className="bg-white rounded-2xl border border-border-subtle p-5 sm:p-6 shadow-[0_8px_28px_-12px_rgba(11,30,62,0.06)] flex flex-col"
+                >
+                  <div className="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-border-subtle">
+                    <span className="w-8 h-8 rounded-lg bg-surface border border-border-subtle flex items-center justify-center shrink-0">
+                      <Icon className="w-4 h-4 text-gold-600" />
+                    </span>
+                    <h3 className="text-base font-extrabold text-navy-900">
+                      {card.title}
+                    </h3>
+                  </div>
+
+                  {card.items.length > 0 ? (
+                    <ul className="space-y-3 text-xs sm:text-sm text-[#44474E]">
+                      {card.items.map((item) => (
+                        <li key={item} className="flex items-start gap-2.5">
+                          <span className="w-4 h-4 rounded-full border border-gold-500/50 bg-gold-100/40 flex items-center justify-center shrink-0 mt-0.5">
+                            <Check className="w-2.5 h-2.5 text-gold-600 stroke-[2.5]" />
+                          </span>
+                          <span className="leading-snug font-medium text-navy-900/90">
+                            {item}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-[#44474E]/75">
+                      مجهزة وفق معايير السلامة والجودة القياسية للفئة.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Bottom Section: Available Trims Comparison Table (Only shown when > 1 trim) */}
+        {car.trims.length > 1 && (
+          <section className="space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="space-y-1">
+                <span className="text-xs font-bold text-gold-600 block">
+                  اختر الأنسب لك
+                </span>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-navy-900">
+                  مقارنة الفئات المتوفرة
+                </h2>
+              </div>
+
+              <span className="text-xs font-semibold text-[#44474E]">
+                مقارنة سريعة لأهم الفروقات بين الفئات
+              </span>
             </div>
 
             <TrimComparisonTable
               car={car}
               selectedColorName={selectedColor?.name}
-              activeTrimIdx={selectedTrimIdx}
+              activeTrimIdx={safeTrimIdx}
               onSelectTrim={setSelectedTrimIdx}
-              hideWhatsAppCta
+              variant="editorial"
             />
           </section>
         )}
