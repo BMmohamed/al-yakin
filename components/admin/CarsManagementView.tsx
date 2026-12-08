@@ -83,6 +83,9 @@ interface CarFormState {
   stdEnabled: boolean;
   midEnabled: boolean;
   fullEnabled: boolean;
+  stdName: string;
+  midName: string;
+  fullName: string;
   stdPrice: string;
   midPrice: string;
   fullPrice: string;
@@ -112,6 +115,9 @@ const EMPTY_FORM: CarFormState = {
   stdEnabled: true,
   midEnabled: true,
   fullEnabled: true,
+  stdName: "ستاندر",
+  midName: "نص فل",
+  fullName: "فل كامل",
   stdPrice: "",
   midPrice: "",
   fullPrice: "",
@@ -287,17 +293,9 @@ export function CarsManagementView({
   };
 
   const startEditCar = (car: AdminCar) => {
-    const stdTrim = car.trims.find((t) => t.name === "ستاندر") ?? car.trims[0];
-    const midTrim =
-      car.trims.find((t) => t.name === "نص فل") ??
-      (car.trims.length >= 2 ? car.trims[1] : undefined);
-    const fullTrim =
-      car.trims.find((t) => t.name === "فل كامل") ??
-      (car.trims.length >= 3 ? car.trims[2] : undefined);
-
-    const stdIdx = stdTrim ? car.trims.indexOf(stdTrim) : -1;
-    const midIdx = midTrim ? car.trims.indexOf(midTrim) : -1;
-    const fullIdx = fullTrim ? car.trims.indexOf(fullTrim) : -1;
+    const stdTrim = car.trims[0];
+    const midTrim = car.trims[1];
+    const fullTrim = car.trims[2];
 
     if (car.comparisonRows && car.comparisonRows.length > 0) {
       setMatrixRows(
@@ -305,9 +303,9 @@ export function CarsManagementView({
           id: `edit-row-${car.id}-${idx}`,
           label: row.label,
           values: [
-            stdIdx >= 0 ? row.values[stdIdx] ?? false : false,
-            midIdx >= 0 ? row.values[midIdx] ?? false : false,
-            fullIdx >= 0 ? row.values[fullIdx] ?? false : false,
+            stdTrim ? row.values[0] ?? false : false,
+            midTrim ? row.values[1] ?? false : false,
+            fullTrim ? row.values[2] ?? false : false,
           ],
         }))
       );
@@ -348,6 +346,9 @@ export function CarsManagementView({
       stdEnabled: Boolean(stdTrim),
       midEnabled: Boolean(midTrim),
       fullEnabled: Boolean(fullTrim),
+      stdName: stdTrim?.name || "ستاندر",
+      midName: midTrim?.name || "نص فل",
+      fullName: fullTrim?.name || "فل كامل",
       stdPrice: stdTrim ? String(stdTrim.price) : "",
       midPrice: midTrim ? String(midTrim.price) : "",
       fullPrice: fullTrim ? String(fullTrim.price) : "",
@@ -421,21 +422,21 @@ export function CarsManagementView({
     const trims: { name: string; price: number; features: string[] }[] = [];
     if (form.stdEnabled) {
       trims.push({
-        name: "ستاندر",
+        name: form.stdName.trim() || "ستاندر",
         price: Math.max(1000, Number(form.stdPrice) || 20000),
         features: buildTrimFeaturesFromMatrix(0),
       });
     }
     if (form.midEnabled) {
       trims.push({
-        name: "نص فل",
+        name: form.midName.trim() || "نص فل",
         price: Math.max(1000, Number(form.midPrice) || 23000),
         features: buildTrimFeaturesFromMatrix(1),
       });
     }
     if (form.fullEnabled) {
       trims.push({
-        name: "فل كامل",
+        name: form.fullName.trim() || "فل كامل",
         price: Math.max(1000, Number(form.fullPrice) || 26000),
         features: buildTrimFeaturesFromMatrix(2),
       });
@@ -925,12 +926,31 @@ export function CarsManagementView({
                     }}
                     className="w-4 h-4 accent-navy-900 cursor-pointer"
                   />
-                  <span>تفعيل فئة ستاندر</span>
+                  <span>تفعيل الفئة الأولى</span>
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] font-bold text-[#44474E]">
+                    اسم الفئة (مثال: وارد كوري / ستاندر)
+                  </span>
+                  <input
+                    type="text"
+                    required={form.stdEnabled}
+                    disabled={!form.stdEnabled}
+                    value={form.stdName}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, stdName: e.target.value }))
+                    }
+                    placeholder="ستاندر"
+                    className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 text-xs font-bold py-2 px-3 focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
                 </label>
 
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-bold text-navy-900">
-                    {form.hidePrice ? "سعر ستاندر (مخفي)" : "سعر ستاندر ($)"}
+                    {form.hidePrice
+                      ? `سعر ${form.stdName.trim() || "الفئة الأولى"} (مخفي)`
+                      : `سعر ${form.stdName.trim() || "الفئة الأولى"} ($)`}
                   </span>
                   <input
                     type="number"
@@ -968,12 +988,31 @@ export function CarsManagementView({
                     }}
                     className="w-4 h-4 accent-navy-900 cursor-pointer"
                   />
-                  <span>تفعيل فئة نص فل</span>
+                  <span>تفعيل الفئة الثانية</span>
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] font-bold text-[#44474E]">
+                    اسم الفئة (مثال: وارد خليجي / نص فل)
+                  </span>
+                  <input
+                    type="text"
+                    required={form.midEnabled}
+                    disabled={!form.midEnabled}
+                    value={form.midName}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, midName: e.target.value }))
+                    }
+                    placeholder="نص فل"
+                    className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 text-xs font-bold py-2 px-3 focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
                 </label>
 
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-bold text-navy-900">
-                    {form.hidePrice ? "سعر نص فل (مخفي)" : "سعر نص فل ($)"}
+                    {form.hidePrice
+                      ? `سعر ${form.midName.trim() || "الفئة الثانية"} (مخفي)`
+                      : `سعر ${form.midName.trim() || "الفئة الثانية"} ($)`}
                   </span>
                   <input
                     type="number"
@@ -1011,12 +1050,31 @@ export function CarsManagementView({
                     }}
                     className="w-4 h-4 accent-navy-900 cursor-pointer"
                   />
-                  <span>تفعيل فئة فل كامل</span>
+                  <span>تفعيل الفئة الثالثة</span>
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] font-bold text-[#44474E]">
+                    اسم الفئة (مثال: فل كامل / خاص)
+                  </span>
+                  <input
+                    type="text"
+                    required={form.fullEnabled}
+                    disabled={!form.fullEnabled}
+                    value={form.fullName}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, fullName: e.target.value }))
+                    }
+                    placeholder="فل كامل"
+                    className="w-full rounded-lg bg-surface border border-border-subtle text-navy-900 text-xs font-bold py-2 px-3 focus:outline-none focus:border-gold-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
                 </label>
 
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-bold text-navy-900">
-                    {form.hidePrice ? "سعر فل كامل (مخفي)" : "سعر فل كامل ($)"}
+                    {form.hidePrice
+                      ? `سعر ${form.fullName.trim() || "الفئة الثالثة"} (مخفي)`
+                      : `سعر ${form.fullName.trim() || "الفئة الثالثة"} ($)`}
                   </span>
                   <input
                     type="number"
@@ -1038,6 +1096,11 @@ export function CarsManagementView({
               rows={matrixRows}
               onChange={setMatrixRows}
               enabledSlots={[form.stdEnabled, form.midEnabled, form.fullEnabled]}
+              slotTitles={[
+                form.stdName.trim() || "ستاندر",
+                form.midName.trim() || "نص فل",
+                form.fullName.trim() || "فل كامل",
+              ]}
             />
           </div>
 

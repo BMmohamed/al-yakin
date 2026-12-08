@@ -76,14 +76,16 @@ interface CarFeaturesMatrixEditorProps {
   rows: MatrixFeatureRow[];
   onChange: (rows: MatrixFeatureRow[]) => void;
   enabledSlots: [boolean, boolean, boolean];
+  slotTitles?: [string, string, string];
 }
 
-const SLOT_TITLES = ["ستاندر", "نص فل", "فل كامل"] as const;
+const DEFAULT_SLOT_TITLES = ["ستاندر", "نص فل", "فل كامل"] as const;
 
 export function CarFeaturesMatrixEditor({
   rows,
   onChange,
   enabledSlots,
+  slotTitles,
 }: CarFeaturesMatrixEditorProps) {
   const [newFeatureName, setNewFeatureName] = useState("");
   const [editingCell, setEditingCell] = useState<{
@@ -245,7 +247,7 @@ export function CarFeaturesMatrixEditor({
                   key={colIdx}
                   className="py-2.5 px-3 text-center font-bold w-32 sm:w-40"
                 >
-                  {SLOT_TITLES[colIdx]}
+                  {slotTitles?.[colIdx]?.trim() || DEFAULT_SLOT_TITLES[colIdx]}
                 </th>
               ))}
               <th className="py-2.5 px-2 text-center font-bold w-12">حذف</th>
