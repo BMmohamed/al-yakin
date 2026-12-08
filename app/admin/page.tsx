@@ -17,6 +17,7 @@ import {
   refreshShowroomFromSupabase,
   useShowroomStore,
 } from "@/lib/showroomStore";
+import { DB_ERROR_EVENT } from "@/lib/supabaseShowroom";
 import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 
 const VIEW_TITLES: Record<AdminTabKey, string> = {
@@ -123,6 +124,17 @@ export default function AdminDashboardPage() {
     const timer = window.setTimeout(() => setToastMessage(null), 4500);
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
+
+  useEffect(() => {
+    const handleDbError = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (detail) {
+        setToastMessage(detail);
+      }
+    };
+    window.addEventListener(DB_ERROR_EVENT, handleDbError);
+    return () => window.removeEventListener(DB_ERROR_EVENT, handleDbError);
+  }, []);
 
   const showToast = (message: string) => {
     setToastMessage(message);

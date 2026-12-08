@@ -252,54 +252,70 @@ export async function fetchShowroomStateFromSupabase(): Promise<Partial<Showroom
   }
 }
 
-function logDbError(action: string, error: { message?: string } | null): void {
-  if (error && process.env.NODE_ENV !== "production") {
-    console.warn(`[Supabase] ${action} failed:`, error.message ?? error);
+export const DB_ERROR_EVENT = "alyaqeen:db-error";
+
+function notifyDbError(action: string, error: { message?: string } | null): void {
+  if (!error) return;
+  const msg = error.message ?? "خطأ غير معروف في قاعدة البيانات";
+  if (process.env.NODE_ENV !== "production") {
+    console.warn(`[Supabase] ${action} failed:`, msg);
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent<string>(DB_ERROR_EVENT, {
+        detail: `تعذر المزامنة مع قاعدة البيانات (${msg}). يرجى التأكد من الاتصال وصلاحية الجلسة.`,
+      })
+    );
   }
 }
 
-export async function dbUpsertCar(car: AdminCar, sortOrder = 0): Promise<void> {
-  if (!supabase) return;
+export async function dbUpsertCar(car: AdminCar, sortOrder = 0): Promise<boolean> {
+  if (!supabase) return false;
   const { error } = await supabase
     .from("al_yaqeen_cars")
     .upsert(mapAdminCarToRow(car, sortOrder));
-  logDbError("dbUpsertCar", error);
+  notifyDbError("dbUpsertCar", error);
+  return !error;
 }
 
-export async function dbDeleteCar(carId: string): Promise<void> {
-  if (!supabase) return;
+export async function dbDeleteCar(carId: string): Promise<boolean> {
+  if (!supabase) return false;
   const { error } = await supabase
     .from("al_yaqeen_cars")
     .delete()
     .eq("id", carId);
-  logDbError("dbDeleteCar", error);
+  notifyDbError("dbDeleteCar", error);
+  return !error;
 }
 
-export async function dbUpsertSettings(config: HomepageConfig): Promise<void> {
-  if (!supabase) return;
+export async function dbUpsertSettings(config: HomepageConfig): Promise<boolean> {
+  if (!supabase) return false;
   const { error } = await supabase.from("al_yaqeen_settings").upsert({
     id: "default",
     config,
     updated_at: new Date().toISOString(),
   });
-  logDbError("dbUpsertSettings", error);
+  notifyDbError("dbUpsertSettings", error);
+  return !error;
 }
 
-export async function dbUpsertOffer(offer: ShowroomOffer): Promise<void> {
-  if (!supabase) return;
+export async function dbUpsertOffer(offer: ShowroomOffer): Promise<boolean> {
+  if (!supabase) return false;
   const { error } = await supabase
     .from("al_yaqeen_offers")
     .upsert(mapOfferToRow(offer));
-  logDbError("dbUpsertOffer", error);
+  notifyDbError("dbUpsertOffer", error);
+  return !error;
 }
 
-export async function dbDeleteOffer(offerId: string): Promise<void> {
-  if (!supabase) return;
+export async function dbDeleteOffer(offerId: string): Promise<boolean> {
+  if (!supabase) return false;
   const { error } = await supabase
     .from("al_yaqeen_offers")
     .delete()
     .eq("id", offerId);
-  logDbError("dbDeleteOffer", error);
+  notifyDbError("dbDeleteOffer", error);
+  return !error;
 }
 
 export async function dbInsertQuote(quote: QuoteRequest): Promise<void> {
@@ -307,14 +323,16 @@ export async function dbInsertQuote(quote: QuoteRequest): Promise<void> {
   const { error } = await supabase
     .from("al_yaqeen_quotes")
     .insert(mapQuoteToRow(quote));
-  logDbError("dbInsertQuote", error);
+  if (error && process.env.NODE_ENV !== "production") {
+    console.warn("[Supabase] dbInsertQuote failed:", error.message);
+  }
 }
 
 export async function dbUpdateQuote(
   quoteId: string,
   updates: Partial<QuoteRequest>
-): Promise<void> {
-  if (!supabase) return;
+): Promise<boolean> {
+  if (!supabase) return false;
   const payload: Partial<QuoteDbRow> = {};
   if (updates.status !== undefined) payload.status = updates.status;
   if (updates.notes !== undefined) payload.notes = updates.notes ?? null;
@@ -326,16 +344,18 @@ export async function dbUpdateQuote(
     .from("al_yaqeen_quotes")
     .update(payload)
     .eq("id", quoteId);
-  logDbError("dbUpdateQuote", error);
+  notifyDbError("dbUpdateQuote", error);
+  return !error;
 }
 
-export async function dbDeleteQuote(quoteId: string): Promise<void> {
-  if (!supabase) return;
+export async function dbDeleteQuote(quoteId: string): Promise<boolean> {
+  if (!supabase) return false;
   const { error } = await supabase
     .from("al_yaqeen_quotes")
     .delete()
     .eq("id", quoteId);
-  logDbError("dbDeleteQuote", error);
+  notifyDbError("dbDeleteQuote", error);
+  return !error;
 }
 
 export async function dbSyncFullState(state: ShowroomState): Promise<void> {

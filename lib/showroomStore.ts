@@ -413,6 +413,15 @@ function getServerSnapshot(): ShowroomState {
 const CACHE_META_KEY = "al_yaqeen_showroom_cached_at";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 let hasBootstrappedSupabase = false;
+let pendingDbWrites = 0;
+
+function trackDbWrite(promise: Promise<unknown>): void {
+  pendingDbWrites += 1;
+  void promise.finally(() => {
+    pendingDbWrites = Math.max(0, pendingDbWrites - 1);
+    markCacheFresh();
+  });
+}
 
 function isCacheFresh(): boolean {
   if (typeof window === "undefined") return false;
@@ -440,10 +449,11 @@ export async function refreshShowroomFromSupabase(
   options: { force?: boolean } = {}
 ): Promise<void> {
   if (typeof window === "undefined") return;
+  if (pendingDbWrites > 0) return;
   if (!options.force && isCacheFresh()) return;
 
   const remote = await fetchShowroomStateFromSupabase();
-  if (!remote) return;
+  if (!remote || pendingDbWrites > 0) return;
 
   const current = getSnapshot();
   const merged = sanitizeState({
@@ -523,7 +533,7 @@ export function addCarToStore(car: AdminCar): void {
     ...current,
     cars: [car, ...current.cars],
   });
-  void dbUpsertCar(car, 0);
+  trackDbWrite(dbUpsertCar(car, 0));
 }
 
 export function updateCarInStore(
@@ -545,7 +555,7 @@ export function updateCarInStore(
 
   writeState({ ...current, cars });
   if (updatedCar) {
-    void dbUpsertCar(updatedCar, updatedIdx);
+    trackDbWrite(dbUpsertCar(updatedCar, updatedIdx));
   }
 }
 
