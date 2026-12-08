@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Camera,
   Clock,
@@ -14,7 +15,7 @@ import {
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import {
   SHOWROOM_SECONDARY_PHONE_DISPLAY,
-  getGeneralInquiryWhatsAppUrl,
+  getContextualWhatsAppInquiry,
 } from "@/lib/whatsapp";
 
 const QUICK_LINKS = [
@@ -26,8 +27,14 @@ const QUICK_LINKS = [
 ] as const;
 
 export function Footer() {
-  const { homepage } = useShowroomStore();
-  const whatsappUrl = getGeneralInquiryWhatsAppUrl(homepage.whatsappNumber);
+  const pathname = usePathname();
+  const { homepage, cars } = useShowroomStore();
+  const inquiry = getContextualWhatsAppInquiry({
+    pathname,
+    cars,
+    phone: homepage.whatsappNumber,
+  });
+  const whatsappUrl = inquiry.url;
   const cleanTel = homepage.phoneDisplay.replace(/\s+/g, "");
 
   return (
@@ -166,8 +173,8 @@ export function Footer() {
               rel="noopener noreferrer"
               onClick={() =>
                 logInquiryFromSite({
-                  carName: "استفسار عام عن المعرض",
-                  colorAndTrim: "تواصل مباشر",
+                  carName: inquiry.carName,
+                  colorAndTrim: inquiry.colorAndTrim,
                   source: "التذييل",
                 })
               }

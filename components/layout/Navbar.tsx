@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, Menu, MessageCircle, ShieldCheck, X } from "lucide-react";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
-import { getGeneralInquiryWhatsAppUrl } from "@/lib/whatsapp";
+import { getContextualWhatsAppInquiry } from "@/lib/whatsapp";
 
 const NAV_LINKS = [
   { label: "الرئيسية", href: "/#top" },
@@ -21,9 +22,15 @@ export function Navbar() {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeHref, setActiveHref] = useState<string>("/#top");
-  const { homepage } = useShowroomStore();
+  const pathname = usePathname();
+  const { homepage, cars } = useShowroomStore();
 
-  const whatsappUrl = getGeneralInquiryWhatsAppUrl(homepage.whatsappNumber);
+  const inquiry = getContextualWhatsAppInquiry({
+    pathname,
+    cars,
+    phone: homepage.whatsappNumber,
+  });
+  const whatsappUrl = inquiry.url;
 
   useEffect(() => {
     const onScroll = () => {
@@ -120,8 +127,8 @@ export function Navbar() {
               rel="noopener noreferrer"
               onClick={() =>
                 logInquiryFromSite({
-                  carName: "استفسار عام عن المخزون",
-                  colorAndTrim: "تواصل عام",
+                  carName: inquiry.carName,
+                  colorAndTrim: inquiry.colorAndTrim,
                   source: "شريط الترويسة",
                 })
               }
@@ -247,8 +254,8 @@ export function Navbar() {
                   rel="noopener noreferrer"
                   onClick={() => {
                     logInquiryFromSite({
-                      carName: "استفسار عام عن المخزون",
-                      colorAndTrim: "تواصل عام",
+                      carName: inquiry.carName,
+                      colorAndTrim: inquiry.colorAndTrim,
                       source: "قائمة الجوال",
                     });
                     setIsMobileOpen(false);

@@ -1,8 +1,9 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
-import { getGeneralInquiryWhatsAppUrl } from "@/lib/whatsapp";
+import { getContextualWhatsAppInquiry } from "@/lib/whatsapp";
 
 function WhatsAppIcon({ className }: { className?: string }) {
   return (
@@ -18,8 +19,13 @@ function WhatsAppIcon({ className }: { className?: string }) {
 }
 
 export function FloatingWhatsApp() {
-  const { homepage } = useShowroomStore();
-  const whatsappUrl = getGeneralInquiryWhatsAppUrl(homepage.whatsappNumber);
+  const pathname = usePathname();
+  const { homepage, cars } = useShowroomStore();
+  const inquiry = getContextualWhatsAppInquiry({
+    pathname,
+    cars,
+    phone: homepage.whatsappNumber,
+  });
 
   return (
     <motion.div
@@ -29,13 +35,13 @@ export function FloatingWhatsApp() {
       className="fixed bottom-5 left-4 sm:bottom-6 sm:left-6 z-40"
     >
       <motion.a
-        href={whatsappUrl}
+        href={inquiry.url}
         target="_blank"
         rel="noopener noreferrer"
         onClick={() =>
           logInquiryFromSite({
-            carName: "استفسار فوري عائم",
-            colorAndTrim: "تواصل مباشر",
+            carName: inquiry.carName,
+            colorAndTrim: inquiry.colorAndTrim,
             source: "الزر العائم",
           })
         }
