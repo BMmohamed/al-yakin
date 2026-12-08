@@ -1,10 +1,7 @@
 import { BrandStrip } from "@/components/home/BrandStrip";
-import { CompareTwoCarsSection } from "@/components/home/CompareTwoCarsSection";
-import { FaqSection } from "@/components/home/FaqSection";
 import { FeaturedCarsSection } from "@/components/home/FeaturedCarsSection";
-import { FlagshipSpotlight } from "@/components/home/FlagshipSpotlight";
 import { HeroSection } from "@/components/home/HeroSection";
-import { WhyAlYaqeen } from "@/components/home/WhyAlYaqeen";
+import { HomeLowerSections } from "@/components/home/HomeLowerSections";
 
 export default function HomePage() {
   return (
@@ -12,10 +9,7 @@ export default function HomePage() {
       <HeroSection />
       <BrandStrip />
       <FeaturedCarsSection />
-      <FlagshipSpotlight />
-      <CompareTwoCarsSection />
-      <WhyAlYaqeen />
-      <FaqSection />
+      <HomeLowerSections />
     </>
   );
 }

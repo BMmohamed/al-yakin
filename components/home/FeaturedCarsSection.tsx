@@ -1,17 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Tag } from "lucide-react";
 import { FadeUp, LUXURY_EASE } from "@/components/common/Motion";
 import { CarCard } from "@/components/home/CarCard";
-import { CarDetailsModal } from "@/components/home/CarDetailsModal";
 import { useShowroomStore } from "@/lib/showroomStore";
 import type { Car } from "@/types/car";
+
+const CarDetailsModal = dynamic(
+  () =>
+    import("@/components/home/CarDetailsModal").then(
+      (m) => m.CarDetailsModal
+    ),
+  { ssr: false }
+);
+
+const INITIAL_BATCH_SIZE = 6;
+const BATCH_INCREMENT = 6;
 
 export function FeaturedCarsSection() {
   const { cars, offers } = useShowroomStore();
   const [selectedBrand, setSelectedBrand] = useState<string>("الكل");
+  const [visibleLimit, setVisibleLimit] = useState(INITIAL_BATCH_SIZE);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
   const [modalState, setModalState] = useState<{
     car: Car | null;
     trimIdx: number;
@@ -54,6 +67,27 @@ export function FeaturedCarsSection() {
     activeFilterBrand === "الكل"
       ? publishedCars
       : publishedCars.filter((car) => car.brand === activeFilterBrand);
+
+  const displayedCars = visibleCars.slice(0, visibleLimit);
+  const hasMoreCars = visibleLimit < visibleCars.length;
+
+  useEffect(() => {
+    if (!hasMoreCars) return;
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleLimit((prev) => prev + BATCH_INCREMENT);
+        }
+      },
+      { rootMargin: "300px 0px" }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreCars, activeFilterBrand]);
 
   const activeOffers = offers.filter((offer) => offer.status === "نشط");
 
@@ -132,7 +166,10 @@ export function FeaturedCarsSection() {
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  onClick={() => setSelectedBrand(brand)}
+                  onClick={() => {
+                    setSelectedBrand(brand);
+                    setVisibleLimit(INITIAL_BATCH_SIZE);
+                  }}
                   className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer ${
                     isActive
                       ? "bg-navy-900 text-gold-400 border border-gold-500/70 shadow-sm"
@@ -171,7 +208,7 @@ export function FeaturedCarsSection() {
             className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8 items-stretch"
           >
             <AnimatePresence mode="popLayout">
-              {visibleCars.map((car) => (
+              {displayedCars.map((car) => (
                 <motion.div
                   key={car.id}
                   layout={!prefersReducedMotion}
@@ -208,21 +245,39 @@ export function FeaturedCarsSection() {
             </AnimatePresence>
           </motion.div>
         )}
+
+        {hasMoreCars && (
+          <div
+            ref={loadMoreRef}
+            className="mt-6 flex justify-center"
+            aria-hidden="true"
+          >
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((prev) => prev + BATCH_INCREMENT)}
+              className="px-5 py-2.5 rounded-full bg-white border border-border-subtle text-xs font-bold text-navy-900 hover:border-gold-500 cursor-pointer"
+            >
+              عرض المزيد من السيارات ({visibleCars.length - displayedCars.length})
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Full Specifications & Trims Modal */}
-      <CarDetailsModal
-        car={modalState.car}
-        initialTrimIdx={modalState.trimIdx}
-        initialColorIdx={modalState.colorIdx}
-        onClose={() =>
-          setModalState({
-            car: null,
-            trimIdx: 0,
-            colorIdx: 0,
-          })
-        }
-      />
+      {/* Full Specifications & Trims Modal (Loaded on demand) */}
+      {modalState.car && (
+        <CarDetailsModal
+          car={modalState.car}
+          initialTrimIdx={modalState.trimIdx}
+          initialColorIdx={modalState.colorIdx}
+          onClose={() =>
+            setModalState({
+              car: null,
+              trimIdx: 0,
+              colorIdx: 0,
+            })
+          }
+        />
+      )}
     </section>
   );
 }

@@ -410,10 +410,38 @@ function getServerSnapshot(): ShowroomState {
   return DEFAULT_SHOWROOM_STATE;
 }
 
+const CACHE_META_KEY = "al_yaqeen_showroom_cached_at";
+const CACHE_TTL_MS = 5 * 60 * 1000;
 let hasBootstrappedSupabase = false;
 
-export async function refreshShowroomFromSupabase(): Promise<void> {
+function isCacheFresh(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (!window.localStorage.getItem(STORAGE_KEY)) return false;
+    const rawTs = window.localStorage.getItem(CACHE_META_KEY);
+    if (!rawTs) return false;
+    const ts = Number(rawTs);
+    return Number.isFinite(ts) && Date.now() - ts < CACHE_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
+function markCacheFresh(): void {
   if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CACHE_META_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+export async function refreshShowroomFromSupabase(
+  options: { force?: boolean } = {}
+): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (!options.force && isCacheFresh()) return;
+
   const remote = await fetchShowroomStateFromSupabase();
   if (!remote) return;
 
@@ -425,6 +453,7 @@ export async function refreshShowroomFromSupabase(): Promise<void> {
     quotes: remote.quotes ?? current.quotes,
   });
   writeState(merged);
+  markCacheFresh();
 }
 
 function subscribe(callback: () => void): () => void {
@@ -434,7 +463,17 @@ function subscribe(callback: () => void): () => void {
 
   if (!hasBootstrappedSupabase) {
     hasBootstrappedSupabase = true;
-    void refreshShowroomFromSupabase();
+    const runRefresh = () => {
+      void refreshShowroomFromSupabase();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      w.requestIdleCallback(runRefresh, { timeout: 1500 });
+    } else {
+      window.setTimeout(runRefresh, 150);
+    }
   }
 
   const handleStorage = (event: StorageEvent) => {

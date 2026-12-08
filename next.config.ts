@@ -31,9 +31,17 @@ const SECURITY_HEADERS = [
   },
 ];
 
+const STATIC_MEDIA_CACHE_HEADERS = [
+  {
+    key: "Cache-Control",
+    value: "public, max-age=31536000, immutable",
+  },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
+    minimumCacheTTL: 2592000,
     remotePatterns: [
       {
         protocol: "https",
@@ -46,6 +54,14 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: SECURITY_HEADERS,
+      },
+      {
+        source: "/images/:path*",
+        headers: STATIC_MEDIA_CACHE_HEADERS,
+      },
+      {
+        source: "/(logo.png|logo-light.png|icon.png|apple-icon.png)",
+        headers: STATIC_MEDIA_CACHE_HEADERS,
       },
       {
         source: "/admin(.*)",

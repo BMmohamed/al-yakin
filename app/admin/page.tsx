@@ -63,7 +63,7 @@ export default function AdminDashboardPage() {
       setSessionEmail(email);
       setAuthChecking(false);
       if (email) {
-        void refreshShowroomFromSupabase();
+        void refreshShowroomFromSupabase({ force: true });
       }
     });
 
@@ -73,7 +73,7 @@ export default function AdminDashboardPage() {
       const email = session?.user?.email ?? null;
       setSessionEmail(email);
       if (email) {
-        void refreshShowroomFromSupabase();
+        void refreshShowroomFromSupabase({ force: true });
       } else if (typeof window !== "undefined") {
         window.sessionStorage.removeItem(LOCK_STORAGE_KEY);
         setIsLocked(false);
