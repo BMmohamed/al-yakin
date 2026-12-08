@@ -322,7 +322,7 @@ export function CarsCatalogClient() {
             </div>
 
             <Link
-              href="/#compare-cars"
+              href="/compare#compare-cars"
               className="text-xs font-bold text-gold-600 hover:text-navy-900 underline underline-offset-4"
             >
               قارن بين سيارتين جنباً إلى جنب ←

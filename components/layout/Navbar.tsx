@@ -11,8 +11,8 @@ import { getGeneralInquiryWhatsAppUrl } from "@/lib/whatsapp";
 const NAV_LINKS = [
   { label: "الرئيسية", href: "/#top" },
   { label: "فهرس السيارات", href: "/cars" },
-  { label: "قارن سيارتين", href: "/#compare-cars" },
-  { label: "مقارنة الفئات", href: "/#compare" },
+  { label: "قارن سيارتين", href: "/compare#compare-cars" },
+  { label: "مقارنة الفئات", href: "/compare#compare" },
   { label: "الأسئلة الشائعة", href: "/#faq" },
   { label: "تواصل معنا", href: "/#contact" },
 ] as const;
