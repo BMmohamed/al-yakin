@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { CarCard } from "@/components/home/CarCard";
 import { CarDetailsModal } from "@/components/home/CarDetailsModal";
-import { useShowroomStore } from "@/lib/showroomStore";
+import { useShowroomLoadState, useShowroomStore } from "@/lib/showroomStore";
+import { CarsGridSkeleton, CarsLoadError } from "@/components/common/CarsLoadState";
 import { CAR_CATEGORY_LABELS, type Car, type CarCategory } from "@/types/car";
 
 type BudgetFilter = "all" | "under-20" | "20-30" | "above-30";
@@ -26,6 +27,7 @@ function isHybridCar(car: Car): boolean {
 export function CarsCatalogClient() {
   const searchParams = useSearchParams();
   const { cars } = useShowroomStore();
+  const loadState = useShowroomLoadState();
 
   const visibleCars = useMemo(() => cars.filter((c) => c.isVisible), [cars]);
 
@@ -333,7 +335,11 @@ export function CarsCatalogClient() {
 
       {/* Results Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {filteredCars.length > 0 ? (
+        {loadState.status === "loading" ? (
+          <CarsGridSkeleton />
+        ) : loadState.status === "error" ? (
+          <CarsLoadError message={loadState.errorMessage} />
+        ) : filteredCars.length > 0 ? (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-7">
             {filteredCars.map((car) => (
               <CarCard

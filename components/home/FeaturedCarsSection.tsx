@@ -6,7 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Tag } from "lucide-react";
 import { FadeUp, LUXURY_EASE } from "@/components/common/Motion";
 import { CarCard } from "@/components/home/CarCard";
-import { useShowroomStore } from "@/lib/showroomStore";
+import { useShowroomLoadState, useShowroomStore } from "@/lib/showroomStore";
+import { CarsGridSkeleton, CarsLoadError } from "@/components/common/CarsLoadState";
 import type { Car } from "@/types/car";
 
 const CarDetailsModal = dynamic(
@@ -22,6 +23,8 @@ const BATCH_INCREMENT = 6;
 
 export function FeaturedCarsSection() {
   const { cars, offers } = useShowroomStore();
+  const loadState = useShowroomLoadState();
+  const isReady = loadState.status === "ready";
   const [selectedBrand, setSelectedBrand] = useState<string>("الكل");
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_BATCH_SIZE);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -148,6 +151,7 @@ export function FeaturedCarsSection() {
         )}
 
         {/* Interactive Brand Filter Pills */}
+        {isReady && (
         <FadeUp delay={0.05} className="mb-8">
           <div
             className="flex items-center gap-2 flex-wrap"
@@ -191,9 +195,14 @@ export function FeaturedCarsSection() {
             })}
           </div>
         </FadeUp>
+        )}
 
         {/* 3-Column Responsive Grid */}
-        {visibleCars.length === 0 ? (
+        {loadState.status === "loading" ? (
+          <CarsGridSkeleton count={INITIAL_BATCH_SIZE} />
+        ) : loadState.status === "error" ? (
+          <CarsLoadError message={loadState.errorMessage} />
+        ) : visibleCars.length === 0 ? (
           <div className="bg-white rounded-2xl border border-border-subtle p-10 text-center space-y-2">
             <p className="text-base font-bold text-navy-900">
               لا توجد سيارات معروضة حالياً ضمن هذا التصنيف

@@ -205,8 +205,29 @@ function mapQuoteToRow(quote: QuoteRequest): QuoteDbRow {
   };
 }
 
-export async function fetchShowroomStateFromSupabase(): Promise<Partial<ShowroomState> | null> {
-  if (!supabase) return null;
+export type ShowroomFetchResult =
+  | { ok: true; data: Partial<ShowroomState> & { cars: AdminCar[] } }
+  | { ok: false; error: string };
+
+function describeError(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (err && typeof err === "object" && "message" in err) {
+    return String((err as { message: unknown }).message);
+  }
+  return String(err);
+}
+
+/**
+ * Loads the showroom state from Supabase. Never swallows errors: a failure to
+ * load the cars table is returned as `{ ok: false }` and logged with console.error.
+ */
+export async function fetchShowroomStateFromSupabase(): Promise<ShowroomFetchResult> {
+  if (!supabase) {
+    const error =
+      "Supabase غير مهيأ (NEXT_PUBLIC_SUPABASE_URL / KEY مفقودة).";
+    console.error("[Supabase] fetchShowroomState:", error);
+    return { ok: false, error };
+  }
 
   try {
     const {
@@ -238,27 +259,42 @@ export async function fetchShowroomStateFromSupabase(): Promise<Partial<Showroom
         : Promise.resolve({ data: null, error: null }),
     ]);
 
-    const result: Partial<ShowroomState> = {};
-
-    if (!carsRes.error && Array.isArray(carsRes.data) && carsRes.data.length > 0) {
-      result.cars = (carsRes.data as CarDbRow[]).map(mapRowToAdminCar);
+    if (carsRes.error || !Array.isArray(carsRes.data)) {
+      const error = carsRes.error
+        ? describeError(carsRes.error)
+        : "استجابة غير صالحة من جدول السيارات.";
+      console.error("[Supabase] al_yaqeen_cars select failed:", carsRes.error ?? carsRes);
+      return { ok: false, error };
     }
 
-    if (!settingsRes.error && settingsRes.data?.config) {
+    const result: Partial<ShowroomState> & { cars: AdminCar[] } = {
+      cars: (carsRes.data as CarDbRow[]).map(mapRowToAdminCar),
+    };
+
+    if (settingsRes.error) {
+      console.error("[Supabase] al_yaqeen_settings select failed:", settingsRes.error);
+    } else if (settingsRes.data?.config) {
       result.homepage = settingsRes.data.config as HomepageConfig;
     }
 
-    if (!offersRes.error && Array.isArray(offersRes.data)) {
+    if (offersRes.error) {
+      console.error("[Supabase] al_yaqeen_offers select failed:", offersRes.error);
+    } else if (Array.isArray(offersRes.data)) {
       result.offers = (offersRes.data as OfferDbRow[]).map(mapRowToOffer);
     }
 
-    if (isAuthenticated && !quotesRes.error && Array.isArray(quotesRes.data)) {
-      result.quotes = (quotesRes.data as QuoteDbRow[]).map(mapRowToQuote);
+    if (isAuthenticated) {
+      if (quotesRes.error) {
+        console.error("[Supabase] al_yaqeen_quotes select failed:", quotesRes.error);
+      } else if (Array.isArray(quotesRes.data)) {
+        result.quotes = (quotesRes.data as QuoteDbRow[]).map(mapRowToQuote);
+      }
     }
 
-    return result;
-  } catch {
-    return null;
+    return { ok: true, data: result };
+  } catch (err) {
+    console.error("[Supabase] fetchShowroomState threw:", err);
+    return { ok: false, error: describeError(err) };
   }
 }
 

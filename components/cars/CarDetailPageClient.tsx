@@ -22,7 +22,12 @@ import { EngineIcon } from "@/components/common/CarSpecIcons";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
 import { SmoothGalleryStage } from "@/components/common/SmoothGalleryStage";
 import { getCarGalleryImages } from "@/lib/carGallery";
-import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
+import {
+  logInquiryFromSite,
+  useShowroomLoadState,
+  useShowroomStore,
+} from "@/lib/showroomStore";
+import { CarDetailSkeleton, CarsLoadError } from "@/components/common/CarsLoadState";
 import {
   formatCarSpecsSummary,
   getCarInquiryWhatsAppUrl,
@@ -197,6 +202,19 @@ export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [slideDirection, setSlideDirection] = useState(1);
   const [copiedLink, setCopiedLink] = useState(false);
+  const loadState = useShowroomLoadState();
+
+  if (!car && loadState.status === "loading") {
+    return <CarDetailSkeleton />;
+  }
+
+  if (!car && loadState.status === "error") {
+    return (
+      <div className="min-h-[60vh] bg-surface max-w-3xl mx-auto px-4 py-12">
+        <CarsLoadError message={loadState.errorMessage} />
+      </div>
+    );
+  }
 
   if (!car) {
     return (

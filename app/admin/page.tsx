@@ -15,8 +15,10 @@ import { ShowroomSettingsView } from "@/components/admin/ShowroomSettingsView";
 import { LUXURY_EASE } from "@/components/common/Motion";
 import {
   refreshShowroomFromSupabase,
+  useShowroomLoadState,
   useShowroomStore,
 } from "@/lib/showroomStore";
+import { CarsLoadError } from "@/components/common/CarsLoadState";
 import { DB_ERROR_EVENT } from "@/lib/supabaseShowroom";
 import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 
@@ -32,6 +34,7 @@ const LOCK_STORAGE_KEY = "al_yaqeen_admin_locked";
 
 export default function AdminDashboardPage() {
   const store = useShowroomStore();
+  const loadState = useShowroomLoadState();
   const prefersReducedMotion = useReducedMotion();
 
   const [activeTab, setActiveTab] = useState<AdminTabKey>("cars");
@@ -392,6 +395,17 @@ export default function AdminDashboardPage() {
 
         {/* Dashboard Body */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-8">
+          {loadState.status === "loading" && (
+            <div
+              role="status"
+              className="p-4 rounded-xl bg-white border border-border-subtle text-sm font-bold text-navy-900 animate-pulse"
+            >
+              جاري تحميل البيانات من قاعدة البيانات...
+            </div>
+          )}
+          {loadState.status === "error" && (
+            <CarsLoadError message={loadState.errorMessage} />
+          )}
           <AdminKpiRow
             visibleCarsCount={visibleCarsCount}
             totalCarsCount={store.cars.length}

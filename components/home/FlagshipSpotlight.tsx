@@ -21,7 +21,12 @@ import {
   ParallaxSection,
 } from "@/components/common/Motion";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
-import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
+import {
+  logInquiryFromSite,
+  useShowroomLoadState,
+  useShowroomStore,
+} from "@/lib/showroomStore";
+import { CarDetailSkeleton, CarsLoadError } from "@/components/common/CarsLoadState";
 import {
   formatCarSpecsSummary,
   getCarInquiryWhatsAppUrl,
@@ -75,6 +80,27 @@ function AnimatedPrice({
 }
 
 export function FlagshipSpotlight() {
+  const { cars } = useShowroomStore();
+  const loadState = useShowroomLoadState();
+
+  if (loadState.status === "loading") {
+    return <CarDetailSkeleton />;
+  }
+
+  if (loadState.status === "error") {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-12">
+        <CarsLoadError message={loadState.errorMessage} />
+      </div>
+    );
+  }
+
+  if (cars.length === 0) return null;
+
+  return <FlagshipSpotlightContent />;
+}
+
+function FlagshipSpotlightContent() {
   const { cars, homepage } = useShowroomStore();
   const availableCars = cars.filter((c) => c.isVisible);
   const poolCars = availableCars.length > 0 ? availableCars : cars;
