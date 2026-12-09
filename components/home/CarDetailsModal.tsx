@@ -18,6 +18,7 @@ import { LUXURY_EASE } from "@/components/common/Motion";
 import { SmoothGalleryStage } from "@/components/common/SmoothGalleryStage";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
 import { getCarGalleryImages } from "@/lib/carGallery";
+import { TRIM_COMPARISON_ENABLED } from "@/lib/features";
 import { getCarCategoryLabel, type Car } from "@/types/car";
 
 interface CarDetailsModalProps {
@@ -364,7 +365,7 @@ function CarDetailsModalContent({
               </div>
 
               {/* Side-by-Side Trims & Pricing Comparison Table */}
-              {car.trims.length > 1 && (
+              {TRIM_COMPARISON_ENABLED && car.trims.length > 1 && (
                 <div className="space-y-3 pt-2 border-t border-border-subtle">
                   <div className="flex items-center gap-2">
                     <Sparkles

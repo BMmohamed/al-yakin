@@ -23,6 +23,7 @@ import { EngineIcon } from "@/components/common/CarSpecIcons";
 import { TrimComparisonTable } from "@/components/home/TrimComparisonTable";
 import { SmoothGalleryStage } from "@/components/common/SmoothGalleryStage";
 import { getCarGalleryImages } from "@/lib/carGallery";
+import { TRIM_COMPARISON_ENABLED } from "@/lib/features";
 import {
   logInquiryFromSite,
   useShowroomLoadState,
@@ -324,7 +325,7 @@ export function CarDetailPageClient({
     }
   };
 
-  const topBadgeLabel = car.badge?.trim() || `جديد ${car.year} - أصفار`;
+  const topBadgeLabel = car.badge?.trim() || `جديد ${car.year}`;
 
   const featureCards = [
     {
@@ -582,7 +583,7 @@ export function CarDetailPageClient({
                   key={tile.label}
                   className={`p-3 rounded-xl bg-surface/80 border border-border-subtle flex items-center gap-2.5 ${
                     specTiles.length % 2 === 1 && idx === specTiles.length - 1
-                      ? "col-span-2"
+                      ? "col-span-2 justify-center text-center"
                       : ""
                   }`}
                 >
@@ -594,7 +595,7 @@ export function CarDetailPageClient({
                       {tile.label}
                     </span>
                     <span
-                      className={`block text-xs font-extrabold text-navy-900 truncate ${
+                      className={`block text-xs font-extrabold text-navy-900 leading-snug break-words ${
                         tile.latin ? "font-latin" : ""
                       }`}
                     >
@@ -649,14 +650,13 @@ export function CarDetailPageClient({
               </h2>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#44474E]">
-              <ShieldCheck className="w-4 h-4 text-gold-600 shrink-0" />
-              <span>
-                {car.warranty?.trim()
-                  ? `${car.warranty} — عداد 0 كم`
-                  : "ضمان الوكيل المعتمد — عداد 0 كم"}
-              </span>
-            </div>
+            {/* Warranty line only when the admin set one for this car. */}
+            {car.warranty?.trim() && (
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#44474E]">
+                <ShieldCheck className="w-4 h-4 text-gold-600 shrink-0" />
+                <span>{car.warranty}</span>
+              </div>
+            )}
           </div>
 
           {(car.featuresTitle?.trim() || car.description?.trim()) && (
@@ -716,7 +716,7 @@ export function CarDetailPageClient({
         </section>
 
         {/* Bottom Section: Available Trims Comparison Table (Only shown when > 1 trim) */}
-        {car.trims.length > 1 && (
+        {TRIM_COMPARISON_ENABLED && car.trims.length > 1 && (
           <section className="space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="space-y-1">

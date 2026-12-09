@@ -22,7 +22,7 @@ const QUICK_LINKS = [
   { label: "الرئيسية", href: "/#top" },
   { label: "أحدث الموديلات", href: "/#new-arrivals" },
   { label: "الماركات", href: "/#brands" },
-  { label: "مقارنة الفئات", href: "/compare" },
+  { label: "قارن سيارتين", href: "/compare#compare-cars" },
   { label: "تواصل معنا", href: "/#contact" },
 ] as const;
 

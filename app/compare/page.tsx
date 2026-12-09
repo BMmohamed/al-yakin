@@ -3,11 +3,12 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { CompareTwoCarsSection } from "@/components/home/CompareTwoCarsSection";
 import { FlagshipSpotlight } from "@/components/home/FlagshipSpotlight";
+import { TRIM_COMPARISON_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = {
-  title: "مقارنة السيارات والفئات | اليقين لتجارة السيارات",
+  title: "مقارنة السيارات | اليقين لتجارة السيارات",
   description:
-    "قارن بين سيارتين جنباً إلى جنب أو بين فئات السيارة الواحدة (ستاندر، نص فل، فل كامل) لمعرفة الفروقات والأسعار والمواصفات.",
+    "قارن بين سيارتين جنباً إلى جنب لمعرفة الفروقات والأسعار والمواصفات.",
 };
 
 export default function ComparePage() {
@@ -23,7 +24,7 @@ export default function ComparePage() {
               الرئيسية
             </Link>
             <span>/</span>
-            <span className="text-gold-400 font-bold">مقارنة السيارات والفئات</span>
+            <span className="text-gold-400 font-bold">مقارنة السيارات</span>
           </nav>
 
           <Link
@@ -36,7 +37,7 @@ export default function ComparePage() {
         </div>
       </div>
 
-      <FlagshipSpotlight />
+      {TRIM_COMPARISON_ENABLED && <FlagshipSpotlight />}
       <CompareTwoCarsSection />
     </div>
   );
