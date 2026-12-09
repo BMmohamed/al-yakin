@@ -15,7 +15,14 @@ import type {
 } from "@/types/admin";
 import type { CarBadge, CarCategory, CarCurrency } from "@/types/car";
 
-interface CarDbRow {
+/**
+ * Columns the public site needs to render cars (cards, modal, comparison table,
+ * gallery). Excludes bookkeeping columns such as created_at / updated_at.
+ */
+export const PUBLIC_CAR_COLUMNS =
+  "id,slug,brand,brand_en,model,model_ar,year,category,starting_price,currency,warranty,badge,trims,colors,specs,comparison_rows,gallery,brochure_url,is_featured,is_visible,sort_order";
+
+export interface CarDbRow {
   id: string;
   slug: string;
   brand: string;
@@ -63,7 +70,7 @@ interface QuoteDbRow {
   created_at: string;
 }
 
-function mapRowToAdminCar(row: CarDbRow): AdminCar {
+export function mapRowToAdminCar(row: CarDbRow): AdminCar {
   const rawSpecs = (row.specs ?? {}) as AdminCar["specs"] & {
     hidePrice?: boolean;
     featuresTitle?: string;
@@ -237,11 +244,20 @@ export async function fetchShowroomStateFromSupabase(): Promise<ShowroomFetchRes
     const isAuthenticated = !authError && Boolean(user);
 
     const [carsRes, settingsRes, offersRes, quotesRes] = await Promise.all([
-      supabase
-        .from("al_yaqeen_cars")
-        .select("*")
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: false }),
+      // Visitors get only visible cars and only the columns the site renders;
+      // the signed-in admin gets every row (hidden ones included) for editing.
+      isAuthenticated
+        ? supabase
+            .from("al_yaqeen_cars")
+            .select("*")
+            .order("sort_order", { ascending: true })
+            .order("created_at", { ascending: false })
+        : supabase
+            .from("al_yaqeen_cars")
+            .select(PUBLIC_CAR_COLUMNS)
+            .eq("is_visible", true)
+            .order("sort_order", { ascending: true })
+            .order("created_at", { ascending: false }),
       supabase
         .from("al_yaqeen_settings")
         .select("config")
@@ -268,7 +284,7 @@ export async function fetchShowroomStateFromSupabase(): Promise<ShowroomFetchRes
     }
 
     const result: Partial<ShowroomState> & { cars: AdminCar[] } = {
-      cars: (carsRes.data as CarDbRow[]).map(mapRowToAdminCar),
+      cars: (carsRes.data as unknown as CarDbRow[]).map(mapRowToAdminCar),
     };
 
     if (settingsRes.error) {

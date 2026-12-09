@@ -33,9 +33,12 @@ import {
   getCarInquiryWhatsAppUrl,
 } from "@/lib/whatsapp";
 import { getCarCategoryLabel, type Car } from "@/types/car";
+import type { AdminCar } from "@/types/admin";
 
 interface CarDetailPageClientProps {
   slug: string;
+  /** Car rendered on the server (ISR). Shown until the live store has loaded. */
+  initialCar?: AdminCar | null;
 }
 
 interface FeatureCategoryBuckets {
@@ -193,16 +196,26 @@ function buildCategorizedFeatures(
   return buckets;
 }
 
-export function CarDetailPageClient({ slug }: CarDetailPageClientProps) {
+export function CarDetailPageClient({
+  slug,
+  initialCar = null,
+}: CarDetailPageClientProps) {
   const { cars, homepage } = useShowroomStore();
-  const car = useMemo(() => cars.find((c) => c.slug === slug), [cars, slug]);
+  const loadState = useShowroomLoadState();
+  // Once the live store has loaded it is the source of truth (fresh admin edits,
+  // hidden/removed cars); until then use the server-rendered car.
+  const car = useMemo(() => {
+    if (loadState.status === "ready") {
+      return cars.find((c) => c.slug === slug);
+    }
+    return cars.find((c) => c.slug === slug) ?? initialCar ?? undefined;
+  }, [cars, slug, initialCar, loadState.status]);
 
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [selectedTrimIdx, setSelectedTrimIdx] = useState(0);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [slideDirection, setSlideDirection] = useState(1);
   const [copiedLink, setCopiedLink] = useState(false);
-  const loadState = useShowroomLoadState();
 
   if (!car && loadState.status === "loading") {
     return <CarDetailSkeleton />;
