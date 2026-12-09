@@ -12,6 +12,7 @@ import {
   Compass,
   Copy,
   Fuel,
+  Gauge,
   MessageCircle,
   MonitorSmartphone,
   Share2,
@@ -269,6 +270,36 @@ export function CarDetailPageClient({
   const selectedTrim = car.trims[safeTrimIdx] ?? car.trims[0];
 
   const categorizedFeatures = buildCategorizedFeatures(car, safeTrimIdx);
+
+  const specTiles = [
+    {
+      label: "المحرك",
+      value: car.specs.engine,
+      icon: <EngineIcon className="w-4 h-4 text-gold-600" />,
+      latin: true,
+    },
+    {
+      label: "القوة",
+      value: car.specs.horsepower,
+      icon: <Gauge className="w-4 h-4 text-gold-600" />,
+      latin: true,
+    },
+    {
+      label: "ناقل الحركة",
+      value: car.specs.transmission,
+      icon: <Cog className="w-4 h-4 text-gold-600" />,
+    },
+    {
+      label: "الدفع",
+      value: car.specs.driveType,
+      icon: <Compass className="w-4 h-4 text-gold-600" />,
+    },
+    {
+      label: "الوقود",
+      value: car.specs.fuel,
+      icon: <Fuel className="w-4 h-4 text-gold-600" />,
+    },
+  ].filter((tile) => tile.value?.trim());
 
   const whatsappUrl = getCarInquiryWhatsAppUrl({
     brand: car.brand,
@@ -543,92 +574,66 @@ export function CarDetailPageClient({
               </div>
             </div>
 
-            {/* 2x2 Technical Specs Mini Grid */}
+            {/* Technical Specs Mini Grid (engine and horsepower in separate tiles so
+                both stay readable on narrow phones; an odd last tile spans the row) */}
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="p-3 rounded-xl bg-surface/80 border border-border-subtle flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-white border border-border-subtle flex items-center justify-center shrink-0">
-                  <EngineIcon className="w-4 h-4 text-gold-600" />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-[10px] font-semibold text-[#44474E]">
-                    المحرك
+              {specTiles.map((tile, idx) => (
+                <div
+                  key={tile.label}
+                  className={`p-3 rounded-xl bg-surface/80 border border-border-subtle flex items-center gap-2.5 ${
+                    specTiles.length % 2 === 1 && idx === specTiles.length - 1
+                      ? "col-span-2"
+                      : ""
+                  }`}
+                >
+                  <span className="w-8 h-8 rounded-lg bg-white border border-border-subtle flex items-center justify-center shrink-0">
+                    {tile.icon}
                   </span>
-                  <span className="block font-latin text-xs font-extrabold text-navy-900 truncate">
-                    {car.specs.engine}
-                    {car.specs.horsepower ? ` • ${car.specs.horsepower}` : ""}
-                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-semibold text-[#44474E]">
+                      {tile.label}
+                    </span>
+                    <span
+                      className={`block text-xs font-extrabold text-navy-900 truncate ${
+                        tile.latin ? "font-latin" : ""
+                      }`}
+                    >
+                      {tile.value}
+                    </span>
+                  </div>
                 </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-surface/80 border border-border-subtle flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-white border border-border-subtle flex items-center justify-center shrink-0">
-                  <Cog className="w-4 h-4 text-gold-600" />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-[10px] font-semibold text-[#44474E]">
-                    ناقل الحركة
-                  </span>
-                  <span className="block text-xs font-extrabold text-navy-900 truncate">
-                    {car.specs.transmission}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-surface/80 border border-border-subtle flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-white border border-border-subtle flex items-center justify-center shrink-0">
-                  <Compass className="w-4 h-4 text-gold-600" />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-[10px] font-semibold text-[#44474E]">
-                    الدفع
-                  </span>
-                  <span className="block text-xs font-extrabold text-navy-900 truncate">
-                    {car.specs.driveType}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-surface/80 border border-border-subtle flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-white border border-border-subtle flex items-center justify-center shrink-0">
-                  <Fuel className="w-4 h-4 text-gold-600" />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-[10px] font-semibold text-[#44474E]">
-                    الوقود
-                  </span>
-                  <span className="block text-xs font-extrabold text-navy-900 truncate">
-                    {car.specs.fuel}
-                  </span>
-                </div>
-              </div>
+              ))}
             </div>
 
-            {/* Direct WhatsApp CTA */}
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() =>
-                logInquiryFromSite({
-                  carName: car.modelAr,
-                  carId: car.id,
-                  colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
-                  price: car.hidePrice
-                    ? undefined
-                    : selectedTrim?.price ?? car.startingPrice,
-                  currency: car.currency,
-                  source: "صفحة السيارة المستقلة",
-                })
-              }
-              className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-navy-900 text-white hover:bg-navy-800 font-extrabold text-sm sm:text-base transition-colors shadow-md"
-            >
-              <MessageCircle className="w-5 h-5 text-gold-400 shrink-0" />
-              <span>
-                {car.hidePrice
-                  ? `اطلب سعر فئة (${selectedTrim?.name}) عبر واتساب`
-                  : `احجز فئة (${selectedTrim?.name}) عبر واتساب`}
-              </span>
-            </a>
+            {/* Trim-specific WhatsApp CTA: only shown when there are several trims to
+                choose from; with one trim the floating WhatsApp button covers it. */}
+            {car.trims.length > 1 && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  logInquiryFromSite({
+                    carName: car.modelAr,
+                    carId: car.id,
+                    colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
+                    price: car.hidePrice
+                      ? undefined
+                      : selectedTrim?.price ?? car.startingPrice,
+                    currency: car.currency,
+                    source: "صفحة السيارة المستقلة",
+                  })
+                }
+                className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-navy-900 text-white hover:bg-navy-800 font-extrabold text-sm sm:text-base transition-colors shadow-md"
+              >
+                <MessageCircle className="w-5 h-5 text-gold-400 shrink-0" />
+                <span>
+                  {car.hidePrice
+                    ? `اطلب سعر فئة (${selectedTrim?.name}) عبر واتساب`
+                    : `احجز فئة (${selectedTrim?.name}) عبر واتساب`}
+                </span>
+              </a>
+            )}
           </div>
         </div>
 
