@@ -1,22 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Tag } from "lucide-react";
 import { FadeUp, LUXURY_EASE } from "@/components/common/Motion";
 import { CarCard } from "@/components/home/CarCard";
+import {
+  ExpandingCarOverlay,
+  type ExpandSource,
+} from "@/components/home/ExpandingCarOverlay";
 import { useShowroomLoadState, useShowroomStore } from "@/lib/showroomStore";
 import { CarsGridSkeleton, CarsLoadError } from "@/components/common/CarsLoadState";
-import type { Car } from "@/types/car";
-
-const CarDetailsModal = dynamic(
-  () =>
-    import("@/components/home/CarDetailsModal").then(
-      (m) => m.CarDetailsModal
-    ),
-  { ssr: false }
-);
 
 const INITIAL_BATCH_SIZE = 6;
 const BATCH_INCREMENT = 6;
@@ -28,15 +22,8 @@ export function FeaturedCarsSection() {
   const [selectedBrand, setSelectedBrand] = useState<string>("الكل");
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_BATCH_SIZE);
   const loadMoreRef = useRef<HTMLDivElement>(null);
-  const [modalState, setModalState] = useState<{
-    car: Car | null;
-    trimIdx: number;
-    colorIdx: number;
-  }>({
-    car: null,
-    trimIdx: 0,
-    colorIdx: 0,
-  });
+  // The card currently expanded to full screen (shared-element transition).
+  const [expandSource, setExpandSource] = useState<ExpandSource | null>(null);
 
   const prefersReducedMotion = useReducedMotion();
 
@@ -241,12 +228,8 @@ export function FeaturedCarsSection() {
                 >
                   <CarCard
                     car={car}
-                    onOpenDetails={(selectedCar, trimIdx, colorIdx) =>
-                      setModalState({
-                        car: selectedCar,
-                        trimIdx,
-                        colorIdx,
-                      })
+                    onExpand={(source) =>
+                      setExpandSource((current) => current ?? source)
                     }
                   />
                 </motion.div>
@@ -272,19 +255,12 @@ export function FeaturedCarsSection() {
         )}
       </div>
 
-      {/* Full Specifications & Trims Modal (Loaded on demand) */}
-      {modalState.car && (
-        <CarDetailsModal
-          car={modalState.car}
-          initialTrimIdx={modalState.trimIdx}
-          initialColorIdx={modalState.colorIdx}
-          onClose={() =>
-            setModalState({
-              car: null,
-              trimIdx: 0,
-              colorIdx: 0,
-            })
-          }
+      {/* Card expanded in place to full screen */}
+      {expandSource && (
+        <ExpandingCarOverlay
+          key={expandSource.car.id}
+          source={expandSource}
+          onClosed={() => setExpandSource(null)}
         />
       )}
     </section>

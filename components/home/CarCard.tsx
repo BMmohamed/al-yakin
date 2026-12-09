@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import {
   Cog,
@@ -18,6 +18,7 @@ import {
   getCarInquiryWhatsAppUrl,
 } from "@/lib/whatsapp";
 import { getCarCategoryLabel, type Car } from "@/types/car";
+import type { ExpandSource } from "@/components/home/ExpandingCarOverlay";
 
 interface CarCardProps {
   car: Car;
@@ -26,14 +27,22 @@ interface CarCardProps {
     initialTrimIdx: number,
     initialColorIdx: number
   ) => void;
+  /**
+   * When set (homepage only), clicking the photo, title or details button
+   * expands this card in place instead of navigating / opening a modal.
+   */
+  onExpand?: (source: ExpandSource) => void;
 }
 
-export function CarCard({ car, onOpenDetails }: CarCardProps) {
+export function CarCard({ car, onOpenDetails, onExpand }: CarCardProps) {
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [selectedTrimIdx, setSelectedTrimIdx] = useState(0);
   const [activePhotoIdx, setActivePhotoIdx] = useState<number | null>(null);
   const [slideDirection, setSlideDirection] = useState(1);
   const { homepage } = useShowroomStore();
+  const cardRef = useRef<HTMLElement>(null);
+  const imageWrapRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
   // Photos of the selected color (plus shared ones) when the admin tagged them.
@@ -81,8 +90,32 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
     phone: homepage.whatsappNumber,
   });
 
+  const expand = () => {
+    const card = cardRef.current;
+    const image = imageWrapRef.current?.firstElementChild as HTMLElement | null;
+    const title = titleRef.current;
+    if (!onExpand || !card || !image || !title) return false;
+    onExpand({
+      card,
+      image,
+      title,
+      car,
+      trimIdx: selectedTrimIdx,
+      colorIdx: selectedColorIdx,
+      imageUrl: displayImage,
+    });
+    return true;
+  };
+
+  // Plain clicks expand the card; ctrl/cmd/middle clicks still open the page.
+  const handleExpandLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!onExpand) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    if (expand()) event.preventDefault();
+  };
+
   return (
-    <article className="group h-full bg-surface-card rounded-xl sm:rounded-2xl border border-border-subtle shadow-[0_12px_36px_-10px_rgba(11,30,62,0.08)] hover:border-gold-500 hover:shadow-[0_22px_50px_-14px_rgba(184,155,103,0.28)] transition-all duration-300 flex flex-col justify-between overflow-hidden">
+    <article ref={cardRef} className="group h-full bg-surface-card rounded-xl sm:rounded-2xl border border-border-subtle shadow-[0_12px_36px_-10px_rgba(11,30,62,0.08)] hover:border-gold-500 hover:shadow-[0_22px_50px_-14px_rgba(184,155,103,0.28)] transition-all duration-300 flex flex-col justify-between overflow-hidden">
       <div>
         {/* Prominent Borderless Brand Header & Year / Warranty Row */}
         <div className="px-2.5 sm:px-5 pt-2.5 sm:pt-4 pb-1.5 sm:pb-3 flex items-center justify-between gap-1.5 sm:gap-2">
@@ -114,7 +147,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
         </div>
 
         {/* Real Vehicle Photo Showcase (Smooth Swipeable + Clicks to Car Details Page) */}
-        <div className="px-2.5 sm:px-5 pb-2 sm:pb-3">
+        <div ref={imageWrapRef} className="px-2.5 sm:px-5 pb-2 sm:pb-3">
           <SmoothGalleryStage
             imageKey={displayImage}
             src={displayImage}
@@ -126,6 +159,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
             onNext={() => stepPhoto(1)}
             href={`/cars/${car.slug}`}
             linkAriaLabel={`عرض تفاصيل ${car.modelAr}`}
+            onLinkClick={onExpand ? handleExpandLinkClick : undefined}
             arrowSize="sm"
             containerClassName="h-28 sm:h-52 w-full rounded-lg sm:rounded-xl bg-navy-900 border border-border-subtle/50"
             imageClassName="object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
@@ -162,9 +196,10 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
         {/* Model Info, Specs Strip & Interactive Trims + Colors */}
         <div className="px-2.5 sm:px-5 flex flex-col gap-1.5 sm:gap-2.5">
           <header className="flex items-center justify-between gap-2">
-            <h3 className="text-sm sm:text-lg font-extrabold text-navy-900 leading-snug truncate">
+            <h3 ref={titleRef} className="text-sm sm:text-lg font-extrabold text-navy-900 leading-snug truncate">
               <Link
                 href={`/cars/${car.slug}`}
+                onClick={onExpand ? handleExpandLinkClick : undefined}
                 className="hover:text-gold-600 transition-colors"
               >
                 {car.modelAr}
@@ -307,12 +342,13 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2.5">
-          {onOpenDetails && (
+          {(onOpenDetails || onExpand) && (
             <button
               type="button"
-              onClick={() =>
-                onOpenDetails(car, selectedTrimIdx, selectedColorIdx)
-              }
+              onClick={() => {
+                if (expand()) return;
+                onOpenDetails?.(car, selectedTrimIdx, selectedColorIdx);
+              }}
               className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2.5 rounded-lg bg-surface text-navy-900 border border-border-subtle hover:border-gold-500 hover:bg-gold-100/40 font-bold text-[11px] sm:text-sm transition-colors duration-200 cursor-pointer"
             >
               <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold-600 shrink-0" aria-hidden="true" />
@@ -335,7 +371,7 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
               })
             }
             className={`${
-              onOpenDetails ? "" : "sm:col-span-2"
+              onOpenDetails || onExpand ? "" : "sm:col-span-2"
             } inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2.5 rounded-lg bg-navy-900 text-white border border-gold-500/65 hover:bg-navy-800 hover:border-gold-400 font-bold text-[11px] sm:text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500`}
           >
             <MessageCircle

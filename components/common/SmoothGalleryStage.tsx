@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -24,6 +24,8 @@ interface SmoothGalleryStageProps {
   showArrowsAlways?: boolean;
   arrowSize?: "sm" | "md";
   enablePinchZoom?: boolean;
+  /** Runs on a click on the photo link (not after a swipe). May preventDefault. */
+  onLinkClick?: (event: ReactMouseEvent<HTMLAnchorElement>) => void;
   children?: ReactNode;
 }
 
@@ -66,6 +68,7 @@ export function SmoothGalleryStage({
   showArrowsAlways = false,
   arrowSize = "md",
   enablePinchZoom = false,
+  onLinkClick,
   children,
 }: SmoothGalleryStageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -363,7 +366,9 @@ export function SmoothGalleryStage({
             if (didSwipeRef.current) {
               e.preventDefault();
               didSwipeRef.current = false;
+              return;
             }
+            onLinkClick?.(e);
           }}
           aria-label={linkAriaLabel}
           className="block relative w-full h-full"

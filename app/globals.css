@@ -105,3 +105,170 @@ body {
     animation: none;
   }
 }
+
+/*
+ * Homepage car grid: shared-element "expanding card" transition for the homepage car grid.
+ * Geometry (top/left/width/height) is set inline by ExpandingCarOverlay;
+ * this file only owns the timing and the collapsed/expanded visual states.
+ */
+
+.car-expand {
+  --expand-duration: 0.75s;
+  --expand-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --gutter: 16px;
+  --content-max: 1100px;
+  --inset: max(var(--gutter), calc((100vw - var(--content-max)) / 2));
+  --hero-h: clamp(220px, min(58vh, 68vw), 640px);
+  --title-size: clamp(22px, 3.4vw, 38px);
+
+  position: fixed;
+  z-index: 1000;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--surface-card, #fff);
+  box-shadow: 0 30px 80px -24px rgba(11, 30, 62, 0.45);
+  transition:
+    top var(--expand-duration) var(--expand-ease),
+    left var(--expand-duration) var(--expand-ease),
+    width var(--expand-duration) var(--expand-ease),
+    height var(--expand-duration) var(--expand-ease),
+    border-radius var(--expand-duration) var(--expand-ease),
+    box-shadow var(--expand-duration) var(--expand-ease);
+  will-change: top, left, width, height;
+}
+
+@media (min-width: 640px) {
+  .car-expand {
+    --gutter: 32px;
+  }
+}
+
+/* Scrolling is only enabled once the card has finished growing, so no
+   scrollbar pops in mid-animation. */
+.car-expand[data-phase="open"] {
+  overflow-y: auto;
+}
+
+.car-expand[data-phase="expanding"],
+.car-expand[data-phase="open"] {
+  box-shadow: none;
+}
+
+/* ---------- Persistent elements: photo + title ---------- */
+
+.car-expand-hero,
+.car-expand-title {
+  position: absolute;
+  transition:
+    top var(--expand-duration) var(--expand-ease),
+    left var(--expand-duration) var(--expand-ease),
+    right var(--expand-duration) var(--expand-ease),
+    width var(--expand-duration) var(--expand-ease),
+    max-width var(--expand-duration) var(--expand-ease),
+    height var(--expand-duration) var(--expand-ease),
+    border-radius var(--expand-duration) var(--expand-ease),
+    font-size var(--expand-duration) var(--expand-ease);
+}
+
+.car-expand-hero {
+  overflow: hidden;
+  background: var(--navy-900, #0b1e3e);
+}
+
+.car-expand-hero-placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.car-expand-title {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.375;
+  font-weight: 800;
+  color: var(--navy-900, #0b1e3e);
+}
+
+/* ---------- Fading card snapshot (smooths the first/last frames) ---------- */
+
+.car-expand-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.22s ease 0.5s;
+}
+
+.car-expand-ghost > * {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.car-expand[data-phase="expanding"] .car-expand-ghost,
+.car-expand[data-phase="open"] .car-expand-ghost,
+.car-expand[data-phase="fadingOut"] .car-expand-ghost {
+  opacity: 0;
+  transition: opacity 0.14s linear;
+}
+
+/* ---------- Details: fade + slide up after the card starts growing ---------- */
+
+.car-expand-details,
+.car-expand-chrome {
+  opacity: 0;
+  transform: translateY(18px);
+  /* Leaving: quick, so they are gone before the card shrinks. */
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.car-expand-chrome {
+  transform: translateY(-8px);
+}
+
+.car-expand[data-phase="expanding"] .car-expand-details,
+.car-expand[data-phase="open"] .car-expand-details,
+.car-expand-chrome[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.35s ease 0.25s,
+    transform 0.45s var(--expand-ease) 0.25s;
+}
+
+.car-expand-details {
+  padding-top: calc(var(--hero-h) + 20px + var(--title-size) * 1.375 + 6px);
+  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  width: min(100% - 2 * var(--gutter), var(--content-max));
+  margin-inline: auto;
+}
+
+/* Close / back controls live outside the scrolling card so they stay put. */
+.car-expand-chrome {
+  position: fixed;
+  z-index: 1001;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  pointer-events: none;
+}
+
+.car-expand-chrome[data-visible="true"] {
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .car-expand,
+  .car-expand-hero,
+  .car-expand-title,
+  .car-expand-ghost,
+  .car-expand-details,
+  .car-expand-chrome {
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+  }
+}
