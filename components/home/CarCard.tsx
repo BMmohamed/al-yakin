@@ -289,40 +289,21 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
 
       {/* Footer Price & Dual Action Buttons */}
       <footer className="p-2.5 sm:p-5 pt-2 sm:pt-4 flex flex-col gap-2 sm:gap-3">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2">
-          <span className="text-[10px] sm:text-xs font-semibold text-[#44474E]">
-            {car.hidePrice
-              ? `فئة (${selectedTrim?.name})`
-              : `سعر فئة (${selectedTrim?.name})`}
-          </span>
-          {car.hidePrice ? (
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() =>
-                logInquiryFromSite({
-                  carName: car.modelAr,
-                  carId: car.id,
-                  colorAndTrim: `${selectedColor?.name ?? ""} — ${selectedTrim?.name ?? ""}`,
-                  currency: car.currency,
-                  source: "بطاقة السيارة (طلب سعر)",
-                })
-              }
-              className="inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-1 rounded-full bg-gold-100 text-navy-900 border border-gold-500/60 hover:bg-gold-200/80 text-[10px] sm:text-xs font-extrabold transition-colors w-fit"
-            >
-              <MessageCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold-600 shrink-0" />
-              <span>تواصل لطلب السعر</span>
-            </a>
-          ) : (
+        {/* Price row: only when the car has a public price. Cars with a hidden
+            price skip it entirely; the "اطلب السعر" button below covers them. */}
+        {!car.hidePrice && (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2">
+            <span className="text-[10px] sm:text-xs font-semibold text-[#44474E]">
+              {`سعر فئة (${selectedTrim?.name})`}
+            </span>
             <p className="font-latin text-base sm:text-2xl font-bold text-navy-900 tabular-nums">
               {displayPrice.toLocaleString("en-US")}{" "}
               <span className="font-sans text-[11px] sm:text-sm font-bold text-navy-900">
                 {car.currency}
               </span>
             </p>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2.5">
           {onOpenDetails && (
