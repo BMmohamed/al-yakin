@@ -30,6 +30,12 @@ export interface CarGalleryImage {
   url: string;
   label: string;
   type: "خارجية" | "داخلية";
+  /**
+   * Name of the car color (CarColor.name) this photo shows. Unset = shared by
+   * every color (e.g. interior shots). Selecting a color on the site shows its
+   * photos plus the shared ones.
+   */
+  color?: string;
 }
 
 export interface CarComparisonRow {

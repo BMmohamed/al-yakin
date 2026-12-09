@@ -86,7 +86,7 @@ function CarDetailsModalContent({
   }, [onClose]);
 
   const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
-  const gallery = getCarGalleryImages(car);
+  const gallery = getCarGalleryImages(car, selectedColor?.name);
   const displayImage =
     (activeGalleryIdx !== null ? gallery[activeGalleryIdx]?.url : null) ??
     selectedColor?.image ??

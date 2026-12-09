@@ -161,6 +161,8 @@ export function CarsManagementView({
   const [editingCarId, setEditingCarId] = useState<string | null>(null);
   const [isCustomBrand, setIsCustomBrand] = useState(false);
   const [isUploadingImages, setIsUploadingImages] = useState(false);
+  // Color the next uploaded photos are tagged with ("" = shared by all colors).
+  const [uploadColor, setUploadColor] = useState("");
   const [uploadProgress, setUploadProgress] = useState<{
     done: number;
     total: number;
@@ -260,6 +262,7 @@ export function CarsManagementView({
             label:
               file.name.replace(/\.[^/.]+$/, "").trim() || "صورة السيارة",
             type: "خارجية",
+            ...(uploadColor ? { color: uploadColor } : {}),
           };
           successCount += 1;
           totalKb += conv.sizeKb;
@@ -370,6 +373,7 @@ export function CarsManagementView({
 
     setEditingCarId(car.id);
     setIsCustomBrand(!BRAND_PRESETS.some((b) => b.ar === car.brand));
+    setUploadColor("");
     setForm({
       modelAr: car.modelAr,
       model: car.model,
@@ -397,9 +401,11 @@ export function CarsManagementView({
       transmission: car.specs.transmission,
       fuel: car.specs.fuel,
       driveType: car.specs.driveType,
+      // The saved gallery starts with the primary image; colors[0].image may now
+      // be that color's own photo, so prefer the gallery for the primary.
       image:
-        car.colors[0]?.image ??
         car.gallery?.[0]?.url ??
+        car.colors[0]?.image ??
         "/images/cars/jetour-t2.jpg",
       gallery:
         car.gallery && car.gallery.length > 0
@@ -428,6 +434,7 @@ export function CarsManagementView({
     setEditingCarId(null);
     setIsCustomBrand(false);
     setUploadFeedback(null);
+    setUploadColor("");
     setForm(EMPTY_FORM);
     setMatrixRows(createDefaultMatrixRows());
   };
@@ -525,22 +532,42 @@ export function CarsManagementView({
     const finalWarranty = form.hasWarranty ? form.warranty.trim() : "";
 
     const primaryImageUrl = form.image.trim() || "/images/cars/jetour-t2.jpg";
+    const validColorNames = new Set(
+      form.colors.map((c) => c.name.trim()).filter(Boolean)
+    );
+    // Drop tags that point at a color that no longer exists.
+    const cleanTag = (g: CarGalleryImage): CarGalleryImage => {
+      const tag = g.color?.trim();
+      if (tag && validColorNames.has(tag)) return { ...g, color: tag };
+      const rest = { ...g };
+      delete rest.color;
+      return rest;
+    };
+    const primaryItem = form.gallery.find((g) => g.url === primaryImageUrl);
     const mergedGallery: CarGalleryImage[] = [
-      {
+      cleanTag({
         url: primaryImageUrl,
         label: `${form.modelAr.trim() || "السيارة"} — الصورة الرئيسية`,
         type: "خارجية",
-      },
-      ...form.gallery.filter((g) => g.url !== primaryImageUrl),
+        ...(primaryItem?.color ? { color: primaryItem.color } : {}),
+      }),
+      ...form.gallery.filter((g) => g.url !== primaryImageUrl).map(cleanTag),
     ];
 
+    // Each color's main photo is the first photo tagged with it; colors without
+    // tagged photos keep the previous behavior (primary image).
     const finalColors = form.colors
       .filter((c) => c.name.trim().length > 0)
-      .map((c, idx) => ({
-        name: c.name.trim(),
-        hex: c.hex,
-        image: idx === 0 ? primaryImageUrl : c.image || primaryImageUrl,
-      }));
+      .map((c, idx) => {
+        const name = c.name.trim();
+        const tagged = mergedGallery.find((g) => g.color === name)?.url;
+        return {
+          name,
+          hex: c.hex,
+          image:
+            tagged ?? (idx === 0 ? primaryImageUrl : c.image || primaryImageUrl),
+        };
+      });
 
     const sessionUploads = Array.from(sessionUploadsRef.current);
     sessionUploadsRef.current = new Set();
@@ -1326,27 +1353,46 @@ export function CarsManagementView({
                         <input
                           type="text"
                           value={color.name}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const oldName = color.name;
+                            const newName = e.target.value;
                             setForm((p) => ({
                               ...p,
                               colors: p.colors.map((item, i) =>
-                                i === idx
-                                  ? { ...item, name: e.target.value }
-                                  : item
+                                i === idx ? { ...item, name: newName } : item
                               ),
-                            }))
-                          }
+                              // Keep photos linked to this color after renaming it.
+                              gallery: oldName
+                                ? p.gallery.map((g) =>
+                                    g.color === oldName
+                                      ? { ...g, color: newName }
+                                      : g
+                                  )
+                                : p.gallery,
+                            }));
+                            if (oldName && uploadColor === oldName) {
+                              setUploadColor(newName);
+                            }
+                          }}
                           placeholder="اسم اللون"
                           className="flex-1 min-w-0 rounded bg-white border border-border-subtle text-xs py-1.5 px-2 focus:outline-none focus:border-gold-500"
                         />
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
                             setForm((p) => ({
                               ...p,
                               colors: p.colors.filter((_, i) => i !== idx),
-                            }))
-                          }
+                              // Photos of a deleted color become shared.
+                              gallery: p.gallery.map((g) => {
+                                if (!color.name || g.color !== color.name) return g;
+                                const rest = { ...g };
+                                delete rest.color;
+                                return rest;
+                              }),
+                            }));
+                            if (uploadColor === color.name) setUploadColor("");
+                          }}
                           aria-label={`حذف اللون ${color.name}`}
                           className="p-1.5 rounded text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
                         >
@@ -1442,6 +1488,26 @@ export function CarsManagementView({
                     />
                   </div>
 
+                  {form.colors.some((c) => c.name.trim()) && (
+                    <label className="flex items-center gap-2 text-[11px] font-bold text-navy-900">
+                      <span className="shrink-0">الصور التي سترفعها للون:</span>
+                      <select
+                        value={uploadColor}
+                        onChange={(e) => setUploadColor(e.target.value)}
+                        className="flex-1 min-w-0 rounded-lg bg-white border border-border-subtle text-[11px] py-1.5 px-2 focus:outline-none focus:border-gold-500"
+                      >
+                        <option value="">كل الألوان (صور مشتركة كالداخلية)</option>
+                        {form.colors
+                          .filter((c) => c.name.trim())
+                          .map((c) => (
+                            <option key={c.name} value={c.name}>
+                              {c.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+
                   {uploadFeedback && (
                     <p
                       className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg border ${
@@ -1461,7 +1527,8 @@ export function CarsManagementView({
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-bold text-navy-900">
                       الصور المرفوعة ({form.gallery.length}) — اضغط على النجمة
-                      لاختيار الصورة الأساسية:
+                      لاختيار الصورة الأساسية، واختر تحت كل صورة اللون الذي
+                      تظهر فيه:
                     </span>
                   </div>
 
@@ -1512,6 +1579,43 @@ export function CarsManagementView({
                               <span>{isPrimary ? "أساسية" : "تعيين"}</span>
                             </button>
                           </div>
+                          {form.colors.some((c) => c.name.trim()) && (
+                            <select
+                              value={item.color ?? ""}
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                setForm((p) => ({
+                                  ...p,
+                                  gallery: p.gallery.map((g, i) => {
+                                    if (i !== idx) return g;
+                                    if (value) return { ...g, color: value };
+                                    const rest = { ...g };
+                                    delete rest.color;
+                                    return rest;
+                                  }),
+                                }));
+                              }}
+                              aria-label="لون هذه الصورة"
+                              className="w-full border-t border-border-subtle bg-white text-[10px] font-bold text-navy-900 py-1 px-1 focus:outline-none"
+                            >
+                              <option value="">كل الألوان</option>
+                              {form.colors
+                                .filter((c) => c.name.trim())
+                                .map((c) => (
+                                  <option key={c.name} value={c.name}>
+                                    {c.name}
+                                  </option>
+                                ))}
+                              {item.color &&
+                                !form.colors.some(
+                                  (c) => c.name.trim() === item.color
+                                ) && (
+                                  <option value={item.color}>
+                                    {item.color} (لون محذوف)
+                                  </option>
+                                )}
+                            </select>
+                          )}
                         </div>
                       );
                     })}

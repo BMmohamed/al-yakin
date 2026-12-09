@@ -252,7 +252,9 @@ export function CarDetailPageClient({
     );
   }
 
-  const gallery = getCarGalleryImages(car);
+  const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
+  // Photos of the selected color (plus shared ones) when the admin tagged them.
+  const gallery = getCarGalleryImages(car, selectedColor?.name);
   const safeImageIdx =
     selectedImageIdx < gallery.length ? selectedImageIdx : 0;
   const activeGalleryItem = gallery[safeImageIdx] ?? gallery[0];
@@ -265,7 +267,6 @@ export function CarDetailPageClient({
     );
   };
 
-  const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
   const safeTrimIdx =
     selectedTrimIdx < car.trims.length ? selectedTrimIdx : 0;
   const selectedTrim = car.trims[safeTrimIdx] ?? car.trims[0];
@@ -521,13 +522,12 @@ export function CarDetailPageClient({
                     type="button"
                     onClick={() => {
                       setSelectedColorIdx(idx);
-                      const matchIdx = gallery.findIndex(
+                      const nextGallery = getCarGalleryImages(car, color.name);
+                      const matchIdx = nextGallery.findIndex(
                         (g) => g.url === color.image
                       );
-                      if (matchIdx >= 0) {
-                        setSlideDirection(matchIdx >= safeImageIdx ? 1 : -1);
-                        setSelectedImageIdx(matchIdx);
-                      }
+                      setSlideDirection(matchIdx >= safeImageIdx ? 1 : -1);
+                      setSelectedImageIdx(Math.max(0, matchIdx));
                     }}
                     aria-label={color.name}
                     style={{ backgroundColor: color.hex }}

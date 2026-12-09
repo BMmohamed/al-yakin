@@ -5,7 +5,14 @@ import type { Car, CarGalleryImage } from "@/types/car";
  * Combines explicit gallery items, color-specific exterior shots, and category-matched
  * interior cabin photography.
  */
-export function getCarGalleryImages(car: Car): CarGalleryImage[] {
+/**
+ * When the admin tagged photos with colors and `colorName` is given, only that
+ * color's photos (first) and the untagged/shared ones are returned.
+ */
+export function getCarGalleryImages(
+  car: Car,
+  colorName?: string
+): CarGalleryImage[] {
   const items: CarGalleryImage[] = [];
   const seenUrls = new Set<string>();
 
@@ -16,6 +23,17 @@ export function getCarGalleryImages(car: Car): CarGalleryImage[] {
   };
 
   if (car.gallery && car.gallery.length > 0) {
+    const hasColorTags = car.gallery.some((g) => Boolean(g.color));
+    if (colorName && hasColorTags) {
+      car.gallery.filter((g) => g.color === colorName).forEach(pushUnique);
+      car.gallery.filter((g) => !g.color).forEach(pushUnique);
+      const color = car.colors.find((c) => c.name === colorName);
+      if (color) {
+        pushUnique({ url: color.image, label: color.name, type: "خارجية" });
+      }
+      return items;
+    }
+
     car.gallery.forEach(pushUnique);
     car.colors.forEach((color) => {
       pushUnique({

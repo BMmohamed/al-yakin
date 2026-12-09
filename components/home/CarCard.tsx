@@ -35,8 +35,9 @@ export function CarCard({ car, onOpenDetails }: CarCardProps) {
   const [slideDirection, setSlideDirection] = useState(1);
   const { homepage } = useShowroomStore();
 
-  const gallery = getCarGalleryImages(car);
   const selectedColor = car.colors[selectedColorIdx] ?? car.colors[0];
+  // Photos of the selected color (plus shared ones) when the admin tagged them.
+  const gallery = getCarGalleryImages(car, selectedColor?.name);
   const selectedTrim = car.trims[selectedTrimIdx] ?? car.trims[0];
   const displayPrice = selectedTrim?.price ?? car.startingPrice;
 
