@@ -656,8 +656,8 @@ function SpecTile({
   wide?: boolean;
 }) {
   return (
-    <div className={`${wide ? "col-span-2 " : ""}p-3 sm:p-4 rounded-xl bg-surface border border-border-subtle`}>
-      <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#44474E] mb-1">
+    <div className={`${wide ? "col-span-2 justify-self-center w-[calc(50%-6px)] text-center " : ""}p-3 sm:p-4 rounded-xl bg-surface border border-border-subtle`}>
+      <div className={`flex items-center ${wide ? "justify-center " : ""}gap-1.5 text-[11px] sm:text-xs text-[#44474E] mb-1`}>
         <span aria-hidden="true">{icon}</span>
         <span>{label}</span>
       </div>
