@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { mockCars } from "@/data/mockCars";
 import {
   sanitizeColorHex,
   sanitizeDocumentUrl,
@@ -59,92 +58,6 @@ export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
   showroomAddress: "حلب — مدينة الباب، معرض اليقين لتجارة السيارات",
   workingHours:
     "السبت – الخميس: 10:00 صباحاً – 11:00 مساءً | الجمعة: 4:00 – 11:00 مساءً",
-};
-
-export const DEFAULT_OFFERS: ShowroomOffer[] = [
-  {
-    id: "offer-warranty-2026",
-    title: "فحص فني شامل وتجهيز مجاني قبل التسليم",
-    description:
-      "فحص متكامل للأنظمة الميكانيكية والكهربائية وبطاريات الهايبرد لجميع السيارات المتوفرة في المعرض.",
-    badgeLabel: "2026",
-    status: "نشط",
-    targetNote: "مفعل على جميع السيارات",
-  },
-  {
-    id: "offer-hybrid-byd",
-    title: "باقة صيانة وتجهيز سيارات الهايبرد DM-i",
-    description:
-      "فحص شامل مجاني للبطارية ونظام الهايبرد وشاحن منزلي هدية عند حجز BYD وهافال.",
-    badgeLabel: "HYBRID",
-    status: "نشط",
-    targetNote: "مفعل على فئات الهايبرد",
-  },
-  {
-    id: "offer-delivery-syria",
-    title: "تسليم وفراغ فوري في حلب والمحافظات",
-    description:
-      "إنهاء معاملات التسليم والفراغ وشحن السيارة عبر ناقلات مؤمنة بأسرع وقت ممكن.",
-    badgeLabel: "VIP",
-    status: "مجدول",
-    targetNote: "يبدأ الأسبوع القادم",
-  },
-];
-
-export const DEFAULT_QUOTES: QuoteRequest[] = [
-  {
-    id: "quote-1001",
-    customerName: "عمر الحلاق",
-    customerPhone: "+963 944 128 900",
-    carName: "جيتور T2 الدفع الرباعي 2026",
-    carId: "car-jetour-t2-2026",
-    colorAndTrim: "رملي صحراوي — فل كامل",
-    price: 38900,
-    currency: "دولار",
-    status: "جديد",
-    source: "مقارنة الفئات",
-    notes: "يرغب بالمعاينة غداً الساعة 1 ظهراً",
-    createdAt: "2026-12-06T09:15:00.000Z",
-  },
-  {
-    id: "quote-1002",
-    customerName: "ليث الشامي",
-    customerPhone: "+963 933 450 211",
-    carName: "بي واي دي سونغ بلس هايبرد",
-    carId: "car-byd-songplus-2026",
-    colorAndTrim: "رمادي تايم — نص فل",
-    price: 29400,
-    currency: "دولار",
-    status: "تم التواصل",
-    source: "بطاقة السيارة",
-    notes: "تم إرسال تفاصيل المدى الكهربائي والبطارية",
-    createdAt: "2026-12-06T08:30:00.000Z",
-  },
-  {
-    id: "quote-1003",
-    customerName: "رامي العلي",
-    customerPhone: "+963 991 812 340",
-    carName: "جيلي مونجارو الفاخرة",
-    carId: "car-geely-monjaro-2026",
-    colorAndTrim: "أبيض لؤلؤي — فل كامل",
-    price: 40900,
-    currency: "دولار",
-    status: "تم الحجز",
-    source: "بطاقة السيارة",
-    notes: "حجز مبدئي وتثبيت اللون الأبيض اللؤلؤي",
-    createdAt: "2026-12-05T17:45:00.000Z",
-  },
-];
-
-/**
- * Demo dataset. Only used by the explicit admin action "reset to defaults";
- * it is never shown to visitors as a loading or error fallback.
- */
-export const DEFAULT_SHOWROOM_STATE: ShowroomState = {
-  cars: mockCars.map((car) => ({ ...car, isVisible: true })),
-  homepage: DEFAULT_HOMEPAGE_CONFIG,
-  offers: DEFAULT_OFFERS,
-  quotes: DEFAULT_QUOTES,
 };
 
 /** State before Supabase has answered: no cars (the UI shows a skeleton). */
@@ -408,7 +321,7 @@ function sanitizeState(parsed: Partial<ShowroomState>): ShowroomState {
           typeof o.title === "string" &&
           typeof o.description === "string"
       )
-    : DEFAULT_OFFERS;
+    : [];
 
   const quotes: QuoteRequest[] = Array.isArray(parsed.quotes)
     ? parsed.quotes.filter(
@@ -418,7 +331,7 @@ function sanitizeState(parsed: Partial<ShowroomState>): ShowroomState {
           typeof q.customerName === "string" &&
           typeof q.carName === "string"
       )
-    : DEFAULT_QUOTES;
+    : [];
 
   return { cars, homepage, offers, quotes };
 }
@@ -554,19 +467,28 @@ export function useShowroomLoadState(): ShowroomLoadState {
 
 // --- Store Mutation Actions ---
 
-export function addCarToStore(car: AdminCar): void {
+/** Current in-memory showroom state (for non-React callers such as image cleanup). */
+export function getShowroomSnapshot(): ShowroomState {
+  return memoryState;
+}
+
+/** Resolves to true once the car is saved in Supabase. */
+export function addCarToStore(car: AdminCar): Promise<boolean> {
   const current = getSnapshot();
   writeState({
     ...current,
     cars: [car, ...current.cars],
   });
-  trackDbWrite(dbUpsertCar(car, 0));
+  const write = dbUpsertCar(car, 0);
+  trackDbWrite(write);
+  return write;
 }
 
+/** Resolves to true once the update is saved in Supabase. */
 export function updateCarInStore(
   carId: string,
   updates: Partial<AdminCar>
-): void {
+): Promise<boolean> {
   const current = getSnapshot();
   let updatedCar: AdminCar | null = null;
   let updatedIdx = 0;
@@ -581,12 +503,14 @@ export function updateCarInStore(
   });
 
   writeState({ ...current, cars });
-  if (updatedCar) {
-    trackDbWrite(dbUpsertCar(updatedCar, updatedIdx));
-  }
+  if (!updatedCar) return Promise.resolve(false);
+  const write = dbUpsertCar(updatedCar, updatedIdx);
+  trackDbWrite(write);
+  return write;
 }
 
-export function deleteCarFromStore(carId: string): void {
+/** Resolves to true once the row is deleted in Supabase. */
+export function deleteCarFromStore(carId: string): Promise<boolean> {
   const current = getSnapshot();
   const remaining = current.cars.filter((car) => car.id !== carId);
   const nextSpotlightId =
@@ -604,10 +528,12 @@ export function deleteCarFromStore(carId: string): void {
     cars: remaining,
     homepage: nextHomepage,
   });
-  void dbDeleteCar(carId);
+  const write = dbDeleteCar(carId);
+  trackDbWrite(write);
   if (nextSpotlightId !== current.homepage.spotlightCarId) {
     void dbUpsertSettings(nextHomepage);
   }
+  return write;
 }
 
 export function toggleCarVisibilityInStore(carId: string): boolean {
@@ -686,9 +612,10 @@ export function setSpotlightCarInStore(carId: string): void {
   void dbUpsertSettings(nextHomepage);
 }
 
+/** Resolves to true once the settings are saved in Supabase. */
 export function updateHomepageConfigInStore(
   updates: Partial<HomepageConfig>
-): void {
+): Promise<boolean> {
   const current = getSnapshot();
   const nextHomepage = {
     ...current.homepage,
@@ -698,7 +625,7 @@ export function updateHomepageConfigInStore(
     ...current,
     homepage: nextHomepage,
   });
-  void dbUpsertSettings(nextHomepage);
+  return dbUpsertSettings(nextHomepage);
 }
 
 export function updateSpotlightCarQuickDetails(
@@ -889,9 +816,4 @@ export function importShowroomJson(jsonStr: string): boolean {
   } catch {
     return false;
   }
-}
-
-export function resetShowroomToDefaults(): void {
-  writeState(DEFAULT_SHOWROOM_STATE);
-  void dbSyncFullState(DEFAULT_SHOWROOM_STATE);
 }

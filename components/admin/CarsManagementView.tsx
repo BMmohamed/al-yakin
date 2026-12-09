@@ -23,8 +23,17 @@ import {
   type MatrixFeatureRow,
 } from "@/components/admin/CarFeaturesMatrixEditor";
 import {
+  collectReferencedImageUrls,
+  deleteStorageFolder,
+  deleteStorageImages,
+  getCarImageUrls,
+  isOwnStorageUrl,
+  uploadImageToStorage,
+} from "@/lib/carImageStorage";
+import {
   addCarToStore,
   deleteCarFromStore,
+  getShowroomSnapshot,
   setSpotlightCarInStore,
   toggleCarHidePriceInStore,
   toggleCarVisibilityInStore,
@@ -167,6 +176,28 @@ export function CarsManagementView({
   >("all");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Storage bookkeeping: id used as the upload folder of a new (unsaved) car, and the
+  // URLs uploaded since the form was opened (deleted again if the form is cancelled).
+  const draftCarIdRef = useRef<string | null>(null);
+  const sessionUploadsRef = useRef<Set<string>>(new Set());
+
+  const getDraftCarId = (): string => {
+    if (!draftCarIdRef.current) {
+      draftCarIdRef.current = `car-${Date.now()}`;
+    }
+    return draftCarIdRef.current;
+  };
+
+  const discardSessionUploads = () => {
+    const pending = Array.from(sessionUploadsRef.current);
+    sessionUploadsRef.current = new Set();
+    if (pending.length === 0) return;
+    void deleteStorageImages(
+      pending,
+      collectReferencedImageUrls(getShowroomSnapshot())
+    );
+  };
+
   const formRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
   const imageUploadInputRef = useRef<HTMLInputElement>(null);
@@ -212,6 +243,7 @@ export function CarsManagementView({
     let successCount = 0;
     let totalKb = 0;
     let lastError = "";
+    const uploadFolder = `cars/${editingCarId ?? getDraftCarId()}`;
 
     try {
       for (let idx = 0; idx < files.length; idx += 1) {
@@ -221,8 +253,10 @@ export function CarsManagementView({
             maxWidth: 960,
             quality: 0.8,
           });
+          const publicUrl = await uploadImageToStorage(conv.blob, uploadFolder);
+          sessionUploadsRef.current.add(publicUrl);
           const item: CarGalleryImage = {
-            url: conv.dataUrl,
+            url: publicUrl,
             label:
               file.name.replace(/\.[^/.]+$/, "").trim() || "صورة السيارة",
             type: "خارجية",
@@ -236,7 +270,10 @@ export function CarsManagementView({
             const shouldAutoPrimary =
               prev.gallery.length === 0 &&
               (prev.image === EMPTY_FORM.image ||
-                !prev.image.startsWith("data:"));
+                !(
+                  prev.image.startsWith("data:") ||
+                  isOwnStorageUrl(prev.image)
+                ));
 
             return {
               ...prev,
@@ -248,7 +285,7 @@ export function CarsManagementView({
           lastError =
             err instanceof Error
               ? err.message
-              : "تعذر قراءة أو تحويل أحد الملفات.";
+              : "تعذر قراءة أو تحويل أو رفع أحد الملفات.";
         } finally {
           setUploadProgress({ done: idx + 1, total: files.length });
         }
@@ -294,6 +331,8 @@ export function CarsManagementView({
   };
 
   const startEditCar = (car: AdminCar) => {
+    discardSessionUploads();
+    draftCarIdRef.current = null;
     const stdTrim = car.trims[0];
     const midTrim = car.trims[1];
     const fullTrim = car.trims[2];
@@ -385,11 +424,41 @@ export function CarsManagementView({
   };
 
   const resetForm = () => {
+    draftCarIdRef.current = null;
     setEditingCarId(null);
     setIsCustomBrand(false);
     setUploadFeedback(null);
     setForm(EMPTY_FORM);
     setMatrixRows(createDefaultMatrixRows());
+  };
+
+  const handleCancelForm = () => {
+    discardSessionUploads();
+    resetForm();
+  };
+
+  /**
+   * After a successful save, delete Storage images the car no longer uses: images it
+   * had before, and images uploaded in this form session but removed before saving.
+   * Anything still referenced by any car or the homepage is kept.
+   */
+  const cleanupReplacedImages = (
+    save: Promise<boolean>,
+    candidateUrls: string[],
+    carLabel: string
+  ) => {
+    void save.then((ok) => {
+      if (!ok) {
+        console.error(
+          `[Storage] save of "${carLabel}" failed; replaced images were kept.`
+        );
+        return;
+      }
+      void deleteStorageImages(
+        candidateUrls,
+        collectReferencedImageUrls(getShowroomSnapshot())
+      );
+    });
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -473,8 +542,13 @@ export function CarsManagementView({
         image: idx === 0 ? primaryImageUrl : c.image || primaryImageUrl,
       }));
 
+    const sessionUploads = Array.from(sessionUploadsRef.current);
+    sessionUploadsRef.current = new Set();
+
     if (editingCarId) {
-      updateCarInStore(editingCarId, {
+      const previousCar = cars.find((c) => c.id === editingCarId);
+      const previousUrls = previousCar ? getCarImageUrls(previousCar) : [];
+      const save = updateCarInStore(editingCarId, {
         brand: form.brand.trim(),
         brandEn: form.brandEn.trim().toUpperCase(),
         model: form.model.trim().toUpperCase(),
@@ -500,6 +574,11 @@ export function CarsManagementView({
         },
       });
 
+      cleanupReplacedImages(
+        save,
+        [...previousUrls, ...sessionUploads],
+        form.modelAr
+      );
       onNotify(`تم حفظ تعديلات "${form.modelAr}" وتحديث الموقع مباشرة.`);
       resetForm();
       return;
@@ -511,7 +590,7 @@ export function CarsManagementView({
       .replace(/(^-|-$)/g, "");
 
     const newCar: AdminCar = {
-      id: `car-${Date.now()}`,
+      id: getDraftCarId(),
       slug: `${cleanSlug || "new-car"}-${Date.now()}`,
       brand: form.brand.trim(),
       brandEn: form.brandEn.trim().toUpperCase(),
@@ -541,7 +620,7 @@ export function CarsManagementView({
       isVisible: true,
     };
 
-    addCarToStore(newCar);
+    cleanupReplacedImages(addCarToStore(newCar), sessionUploads, newCar.modelAr);
     onNotify(`تمت إضافة "${newCar.modelAr}" ونشرها في الصفحة الرئيسية بنجاح.`);
     resetForm();
   };
@@ -1452,7 +1531,7 @@ export function CarsManagementView({
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={resetForm}
+                onClick={handleCancelForm}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-border-subtle text-xs sm:text-sm font-bold text-[#44474E] hover:border-navy-900 hover:text-navy-900 transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -1710,7 +1789,18 @@ export function CarsManagementView({
                           <button
                             type="button"
                             onClick={() => {
-                              deleteCarFromStore(car.id);
+                              void deleteCarFromStore(car.id).then((ok) => {
+                                if (!ok) return;
+                                const keep = collectReferencedImageUrls(
+                                  getShowroomSnapshot()
+                                );
+                                void deleteStorageImages(
+                                  getCarImageUrls(car),
+                                  keep
+                                ).then(() =>
+                                  deleteStorageFolder(`cars/${car.id}`, keep)
+                                );
+                              });
                               setConfirmDeleteId(null);
                               onNotify(`تم حذف "${car.modelAr}" من المخزون.`);
                             }}

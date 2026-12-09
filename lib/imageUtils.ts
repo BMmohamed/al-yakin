@@ -1,5 +1,6 @@
 export interface WebpConversionResult {
-  dataUrl: string;
+  /** Encoded image ready to upload to Supabase Storage (never stored as Base64). */
+  blob: Blob;
   sizeKb: number;
   format: "webp" | "jpeg";
 }
@@ -25,13 +26,23 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-function encodeCanvasToWebpResult(
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  type: string,
+  quality: number
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), type, quality);
+  });
+}
+
+async function encodeCanvasToWebpResult(
   source: CanvasImageSource,
   srcWidth: number,
   srcHeight: number,
   maxWidth: number,
   quality: number
-): WebpConversionResult {
+): Promise<WebpConversionResult> {
   const scale = srcWidth > maxWidth ? maxWidth / srcWidth : 1;
   const targetWidth = Math.max(1, Math.round(srcWidth * scale));
   const targetHeight = Math.max(1, Math.round(srcHeight * scale));
@@ -49,19 +60,20 @@ function encodeCanvasToWebpResult(
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(source, 0, 0, targetWidth, targetHeight);
 
-  const webpDataUrl = canvas.toDataURL("image/webp", quality);
-  const supportsWebp = webpDataUrl.startsWith("data:image/webp");
-  const finalDataUrl = supportsWebp
-    ? webpDataUrl
-    : canvas.toDataURL("image/jpeg", quality);
+  // Browsers without WebP encoding (older Safari) silently return PNG; fall back to JPEG then.
+  const webpBlob = await canvasToBlob(canvas, "image/webp", quality);
+  const supportsWebp = webpBlob?.type === "image/webp";
+  const finalBlob = supportsWebp
+    ? webpBlob
+    : await canvasToBlob(canvas, "image/jpeg", quality);
 
-  const base64Payload = finalDataUrl.split(",")[1] ?? "";
-  const sizeBytes = Math.round((base64Payload.length * 3) / 4);
-  const sizeKb = Math.max(1, Math.round(sizeBytes / 1024));
+  if (!finalBlob) {
+    throw new Error("فشل ترميز الصورة في المتصفح.");
+  }
 
   return {
-    dataUrl: finalDataUrl,
-    sizeKb,
+    blob: finalBlob,
+    sizeKb: Math.max(1, Math.round(finalBlob.size / 1024)),
     format: supportsWebp ? "webp" : "jpeg",
   };
 }
@@ -75,7 +87,7 @@ async function decodeWithNativeBrowser(
     try {
       const bitmap = await createImageBitmap(blob);
       try {
-        return encodeCanvasToWebpResult(
+        return await encodeCanvasToWebpResult(
           bitmap,
           bitmap.width,
           bitmap.height,
@@ -94,13 +106,11 @@ async function decodeWithNativeBrowser(
   return new Promise((resolve, reject) => {
     const img = new window.Image();
     img.onload = () => {
-      try {
-        resolve(
-          encodeCanvasToWebpResult(img, img.width, img.height, maxWidth, quality)
-        );
-      } catch (err) {
-        reject(err instanceof Error ? err : new Error("فشل تحويل الصورة."));
-      }
+      encodeCanvasToWebpResult(img, img.width, img.height, maxWidth, quality)
+        .then(resolve)
+        .catch((err: unknown) => {
+          reject(err instanceof Error ? err : new Error("فشل تحويل الصورة."));
+        });
     };
     img.onerror = () => {
       reject(new Error("تعذر فك ترميز الصورة في المتصفح."));
@@ -140,7 +150,7 @@ async function convertHeicWithTimeout(file: File): Promise<Blob> {
 
 /**
  * Converts any browser-readable image file (including iPhone HEIC/HEIF, PNG, JPG, GIF, AVIF, WEBP)
- * into an optimized WebP data URL using fast native ImageBitmap decoding first and timed HEIC fallback.
+ * into an optimized WebP Blob (ready for Supabase Storage) using fast native ImageBitmap decoding first and timed HEIC fallback.
  */
 export async function convertImageFileToWebp(
   file: File,

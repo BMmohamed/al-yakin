@@ -1,11 +1,17 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useState } from "react";
+import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import Image from "next/image";
 import { Award, MonitorPlay, Save, Star, Upload } from "lucide-react";
 import { STUDIO_IMAGE_PRESETS } from "@/components/admin/CarsManagementView";
+import {
+  collectReferencedImageUrls,
+  deleteStorageImages,
+  uploadImageToStorage,
+} from "@/lib/carImageStorage";
 import { convertImageFileToWebp } from "@/lib/imageUtils";
 import {
+  getShowroomSnapshot,
   updateHomepageConfigInStore,
   updateSpotlightCarQuickDetails,
 } from "@/lib/showroomStore";
@@ -104,9 +110,36 @@ export function HomepageEditorView({
     }));
   };
 
+  // Images uploaded to Storage since the editor opened, per section.
+  const sessionUploadsRef = useRef<{ hero: Set<string>; trending: Set<string> }>({
+    hero: new Set(),
+    trending: new Set(),
+  });
+
+  /**
+   * After the settings are saved, delete the section's previous image and any image
+   * uploaded in this session but not kept. Images still used anywhere are never deleted.
+   */
+  const cleanupSectionImages = (
+    target: "hero" | "trending",
+    save: Promise<boolean>,
+    previousUrl: string
+  ) => {
+    const candidates = [previousUrl, ...sessionUploadsRef.current[target]];
+    sessionUploadsRef.current[target] = new Set();
+    void save.then((ok) => {
+      if (!ok) return;
+      void deleteStorageImages(
+        candidates,
+        collectReferencedImageUrls(getShowroomSnapshot())
+      );
+    });
+  };
+
   const handleSaveTrending = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    updateHomepageConfigInStore({
+    const previousImage = homepage.trendingImage;
+    const save = updateHomepageConfigInStore({
       trendingCarId: trendingForm.trendingCarId,
       trendingBadge: trendingForm.trendingBadge.trim(),
       trendingTitleLabel: trendingForm.trendingTitleLabel.trim(),
@@ -117,6 +150,7 @@ export function HomepageEditorView({
       trendingStatusPill: trendingForm.trendingStatusPill.trim(),
       trendingCtaText: trendingForm.trendingCtaText.trim(),
     });
+    cleanupSectionImages("trending", save, previousImage);
     onNotify("تم تحديث قسم السيارة المميزة (التريند) أسفل الماركات.");
   };
 
@@ -129,20 +163,27 @@ export function HomepageEditorView({
     if (!file) return;
 
     try {
-      const { dataUrl, sizeKb, format } = await convertImageFileToWebp(file, {
+      const { blob, sizeKb, format } = await convertImageFileToWebp(file, {
         maxWidth: 1400,
         quality: 0.88,
       });
+      const publicUrl = await uploadImageToStorage(blob, `site/${target}`);
+      sessionUploadsRef.current[target].add(publicUrl);
       if (target === "hero") {
-        setHeroForm((p) => ({ ...p, heroImage: dataUrl }));
+        setHeroForm((p) => ({ ...p, heroImage: publicUrl }));
       } else {
-        setTrendingForm((p) => ({ ...p, trendingImage: dataUrl }));
+        setTrendingForm((p) => ({ ...p, trendingImage: publicUrl }));
       }
       onNotify(
-        `تم تحويل الصورة تلقائياً إلى ${format.toUpperCase()} بجودة عالية (${sizeKb} KB).`
+        `تم رفع الصورة بصيغة ${format.toUpperCase()} (${sizeKb} KB). اضغط حفظ لتطبيقها.`
       );
-    } catch {
-      onNotify("تعذر تحويل الصورة؛ يرجى اختيار ملف صورة صالح.");
+    } catch (err) {
+      console.error("[HomepageEditor] image upload failed:", err);
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : "تعذر تحويل أو رفع الصورة؛ يرجى اختيار ملف صورة صالح."
+      );
     }
   };
 
@@ -166,7 +207,8 @@ export function HomepageEditorView({
 
   const handleSaveHero = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    updateHomepageConfigInStore({
+    const previousImage = homepage.heroImage;
+    const save = updateHomepageConfigInStore({
       heroBadge: heroForm.heroBadge.trim(),
       heroTitlePrefix: heroForm.heroTitlePrefix.trim(),
       heroTitleHighlight: heroForm.heroTitleHighlight.trim(),
@@ -176,6 +218,7 @@ export function HomepageEditorView({
       heroCarModelLabel: heroForm.heroCarModelLabel.trim(),
       heroCarPrice: Number(heroForm.heroCarPrice) || homepage.heroCarPrice,
     });
+    cleanupSectionImages("hero", save, previousImage);
     onNotify("تم تحديث نصوص وصورة البانر الرئيسي في الصفحة الرئيسية.");
   };
 

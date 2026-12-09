@@ -1,10 +1,9 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useState } from "react";
-import { Download, RotateCcw, Save, Settings, Upload } from "lucide-react";
+import { Download, Save, Settings, Upload } from "lucide-react";
 import {
   importShowroomJson,
-  resetShowroomToDefaults,
   updateHomepageConfigInStore,
 } from "@/lib/showroomStore";
 import type { HomepageConfig, ShowroomState } from "@/types/admin";
@@ -30,7 +29,6 @@ export function ShowroomSettingsView({
     workingHours: state.homepage.workingHours,
   });
 
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const handleSaveContact = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,6 +57,10 @@ export function ShowroomSettingsView({
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    const confirmed = window.confirm(
+      "سيتم استبدال بيانات المعرض في قاعدة البيانات بمحتوى هذا الملف. هل تريد المتابعة؟"
+    );
+    if (!confirmed) return;
     if (file.size > 5 * 1024 * 1024) {
       onNotify("حجم ملف النسخة الاحتياطية يتجاوز الحد المسموح به (5 ميجابايت).");
       return;
@@ -210,40 +212,6 @@ export function ShowroomSettingsView({
               className="sr-only"
             />
           </label>
-
-          <div className="pt-3 border-t border-gold-500/20">
-            {confirmReset ? (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetShowroomToDefaults();
-                    setConfirmReset(false);
-                    onNotify("تمت استعادة كافة البيانات الافتراضية بنجاح.");
-                  }}
-                  className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer"
-                >
-                  تأكيد الاستعادة الكاملة
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="px-4 py-2.5 rounded-xl bg-navy-800 text-white text-xs font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-rose-400/40 text-rose-300 hover:bg-rose-500/15 text-xs font-bold transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>استعادة البيانات الافتراضية للمعرض</span>
-              </button>
-            )}
-          </div>
         </div>
       </div>
     </div>
