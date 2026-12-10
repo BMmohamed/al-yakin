@@ -160,7 +160,9 @@ export function CarCard({ car, onOpenDetails, onExpand }: CarCardProps) {
             href={`/cars/${car.slug}`}
             linkAriaLabel={`عرض تفاصيل ${car.modelAr}`}
             onLinkClick={onExpand ? handleExpandLinkClick : undefined}
-            arrowSize="sm"
+            arrowSize="xs"
+            showArrowsAlways
+            hideArrowsOnPhones
             containerClassName="h-28 sm:h-52 w-full rounded-lg sm:rounded-xl bg-navy-900 border border-border-subtle/50"
             imageClassName="object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
           >

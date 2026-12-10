@@ -22,7 +22,9 @@ interface SmoothGalleryStageProps {
   containerClassName?: string;
   imageClassName?: string;
   showArrowsAlways?: boolean;
-  arrowSize?: "sm" | "md";
+  /** With showArrowsAlways: keep the arrows off phones (swipe there). */
+  hideArrowsOnPhones?: boolean;
+  arrowSize?: "xs" | "sm" | "md";
   enablePinchZoom?: boolean;
   /** Runs on a click on the photo link (not after a swipe). May preventDefault. */
   onLinkClick?: (event: ReactMouseEvent<HTMLAnchorElement>) => void;
@@ -66,6 +68,7 @@ export function SmoothGalleryStage({
   containerClassName = "",
   imageClassName = "object-cover",
   showArrowsAlways = false,
+  hideArrowsOnPhones = false,
   arrowSize = "md",
   enablePinchZoom = false,
   onLinkClick,
@@ -319,11 +322,18 @@ export function SmoothGalleryStage({
   );
 
   const arrowBaseClass =
-    arrowSize === "sm" ? "w-8 h-8" : "w-10 h-10 sm:w-11 sm:h-11";
-  const arrowIconClass = arrowSize === "sm" ? "w-4 h-4" : "w-5 h-5";
-  const arrowVisibilityClass = showArrowsAlways
-    ? "flex opacity-90 hover:opacity-100"
-    : "hidden sm:flex opacity-0 group-hover:opacity-100";
+    arrowSize === "xs"
+      ? "w-7 h-7"
+      : arrowSize === "sm"
+      ? "w-8 h-8"
+      : "w-10 h-10 sm:w-11 sm:h-11";
+  const arrowIconClass =
+    arrowSize === "xs" ? "w-3.5 h-3.5" : arrowSize === "sm" ? "w-4 h-4" : "w-5 h-5";
+  const arrowVisibilityClass = !showArrowsAlways
+    ? "hidden sm:flex opacity-0 group-hover:opacity-100"
+    : hideArrowsOnPhones
+    ? "hidden sm:flex opacity-90 hover:opacity-100"
+    : "flex opacity-90 hover:opacity-100";
 
   return (
     <div
