@@ -219,7 +219,7 @@ export function CarCard({ car, onOpenDetails, onExpand }: CarCardProps) {
                 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold-600 shrink-0"
                 aria-hidden="true"
               />
-              <span className="font-latin font-semibold truncate">
+              <span className="font-latin font-semibold leading-tight break-words min-w-0">
                 {car.specs.engine}
               </span>
             </div>

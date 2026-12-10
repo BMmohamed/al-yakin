@@ -6,7 +6,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -19,7 +18,6 @@ import {
   ExternalLink,
   Fuel,
   MessageCircle,
-  X,
 } from "lucide-react";
 import { EngineIcon, HorseIcon } from "@/components/common/CarSpecIcons";
 import { SmoothGalleryStage } from "@/components/common/SmoothGalleryStage";
@@ -48,67 +46,242 @@ interface ExpandingCarOverlayProps {
   onClosed: () => void;
 }
 
-type Phase = "measure" | "expanding" | "open" | "fadingOut" | "collapsing";
+type Phase = "measure" | "expanding" | "open" | "collapsing";
 
 const EXPAND_MS = 750;
-const DETAILS_OUT_MS = 160;
+/** Keyframes sampled per animation: enough for the easing to look exact. */
+const FLIP_SAMPLES = 30;
 
-interface Geometry {
-  top: number;
+/* ---------- Geometry ---------- */
+
+interface Box {
   left: number;
+  top: number;
   width: number;
   height: number;
-  radius: string;
-  img: { top: number; left: number; width: number; height: number; radius: string };
-  title: { top: number; right: number; width: number; fontSize: string };
 }
 
-function measure(source: ExpandSource): Geometry {
-  const c = source.card.getBoundingClientRect();
-  const i = source.image.getBoundingClientRect();
-  const t = source.title.getBoundingClientRect();
+const toBox = (r: DOMRect): Box => ({
+  left: r.left,
+  top: r.top,
+  width: r.width,
+  height: r.height,
+});
+const toPx = (value: string) => parseFloat(value) || 0;
+const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+const lerpBox = (a: Box, b: Box, p: number): Box => ({
+  left: lerp(a.left, b.left, p),
+  top: lerp(a.top, b.top, p),
+  width: lerp(a.width, b.width, p),
+  height: lerp(a.height, b.height, p),
+});
+
+/** The clicked card, read in viewport coordinates. */
+interface CardRects {
+  card: Box;
+  cardRadius: number;
+  image: Box;
+  imageRadius: number;
+  title: Box;
+  titleFont: number;
+}
+
+function measureCard(source: ExpandSource): CardRects {
   return {
-    top: c.top,
-    left: c.left,
-    width: c.width,
-    height: c.height,
-    radius: getComputedStyle(source.card).borderTopLeftRadius,
-    img: {
-      top: i.top - c.top,
-      left: i.left - c.left,
-      width: i.width,
-      height: i.height,
-      radius: getComputedStyle(source.image).borderTopLeftRadius,
-    },
-    title: {
-      top: t.top - c.top,
-      right: c.right - t.right,
-      width: t.width,
-      fontSize: getComputedStyle(source.title).fontSize,
-    },
+    card: toBox(source.card.getBoundingClientRect()),
+    cardRadius: toPx(getComputedStyle(source.card).borderTopLeftRadius),
+    image: toBox(source.image.getBoundingClientRect()),
+    imageRadius: toPx(getComputedStyle(source.image).borderTopLeftRadius),
+    title: toBox(source.title.getBoundingClientRect()),
+    titleFont: toPx(getComputedStyle(source.title).fontSize),
   };
 }
 
-/** Elements that recede into the background while a car is open. */
-function getRecedeTargets(): HTMLElement[] {
-  return Array.from(
-    document.querySelectorAll<HTMLElement>(
-      "body > header, body > main, body > footer"
-    )
-  );
+/** Elements the FLIP animation moves. */
+interface FlipTargets {
+  overlay: HTMLElement;
+  hero: HTMLElement;
+  heroInner: HTMLElement;
+  title: HTMLElement;
+  ghost: HTMLElement;
+  details: HTMLElement;
 }
 
-const RECEDE_TRANSITION = [
-  "transform 0.75s cubic-bezier(0.32, 0.72, 0, 1)",
-  "filter 0.75s cubic-bezier(0.32, 0.72, 0, 1)",
-  "opacity 0.75s cubic-bezier(0.32, 0.72, 0, 1)",
-].join(", ");
+/** The overlay's own expanded layout, relative to the overlay. */
+interface OpenRects {
+  overlay: Box;
+  hero: Box;
+  heroRadius: number;
+  title: Box;
+  titleFont: number;
+}
 
-type SavedStyle = { el: HTMLElement; cssText: string };
-type BodyStyle = { overflow: string; paddingRight: string };
+function clearFrame(t: FlipTargets) {
+  for (const el of [t.overlay, t.hero, t.heroInner, t.title, t.ghost, t.details]) {
+    el.style.transform = "";
+  }
+  t.overlay.style.borderRadius = "";
+  t.hero.style.borderRadius = "";
+}
 
-/* DOM helpers kept outside the component: they act on page elements the
-   component does not own (the clicked card, <main>, <body>). */
+/** Reads the expanded layout. Clears any FLIP transform first. */
+function measureOpen(t: FlipTargets): OpenRects {
+  clearFrame(t);
+  const o = t.overlay.getBoundingClientRect();
+  const rel = (r: DOMRect): Box => ({
+    left: r.left - o.left,
+    top: r.top - o.top,
+    width: r.width,
+    height: r.height,
+  });
+  return {
+    overlay: toBox(o),
+    hero: rel(t.hero.getBoundingClientRect()),
+    heroRadius: toPx(getComputedStyle(t.hero).borderTopLeftRadius),
+    title: rel(t.title.getBoundingClientRect()),
+    titleFont: toPx(getComputedStyle(t.title).fontSize),
+  };
+}
+
+/** CSS cubic-bezier() as a function of time (0..1). */
+function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+  const bez = (a: number, b: number, u: number) =>
+    3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  return (t: number) => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    let lo = 0;
+    let hi = 1;
+    let u = t;
+    for (let i = 0; i < 24; i++) {
+      u = (lo + hi) / 2;
+      if (bez(x1, x2, u) < t) lo = u;
+      else hi = u;
+    }
+    return bez(y1, y2, u);
+  };
+}
+
+const EXPAND_EASE = cubicBezier(0.32, 0.72, 0, 1);
+
+interface FlipFrame {
+  overlay: string;
+  overlayRadius: string;
+  hero: string;
+  heroRadius: string;
+  heroInner: string;
+  title: string;
+  /** Undoes the overlay's scale: card snapshot and details keep true size. */
+  counter: string;
+}
+
+/**
+ * One frame of the FLIP: p = 0 is the card, p = 1 the expanded layout.
+ * Only transforms (and border radii) change; nothing is laid out again.
+ */
+function flipFrame(c: CardRects, o: OpenRects, p: number): FlipFrame {
+  const box = lerpBox(c.card, o.overlay, p);
+  const sx = box.width / o.overlay.width;
+  const sy = box.height / o.overlay.height;
+
+  // Local transform (origin 0 0) that puts a child laid out at `from`
+  // (overlay coordinates) visually at `to` (viewport coordinates).
+  const place = (from: Box, to: Box) =>
+    `translate3d(${(to.left - box.left) / sx - from.left}px, ${
+      (to.top - box.top) / sy - from.top
+    }px, 0) scale(${to.width / (from.width * sx)}, ${to.height / (from.height * sy)})`;
+
+  // Photo: its frame is stretched, the picture inside is scaled evenly
+  // (like object-fit: cover) so it never looks squashed.
+  const hero = lerpBox(c.image, { ...o.hero, left: o.hero.left + o.overlay.left, top: o.hero.top + o.overlay.top }, p);
+  const nx = hero.width / o.hero.width;
+  const ny = hero.height / o.hero.height;
+  const cover = Math.max(nx, ny);
+
+  // Title: scaled evenly from the card's font size, anchored top-right (RTL).
+  const ts = lerp(c.titleFont / o.titleFont, 1, p);
+  const right = lerp(
+    c.title.left + c.title.width,
+    o.overlay.left + o.title.left + o.title.width,
+    p
+  );
+  const title: Box = {
+    left: right - o.title.width * ts,
+    top: lerp(c.title.top, o.overlay.top + o.title.top, p),
+    width: o.title.width * ts,
+    height: o.title.height * ts,
+  };
+
+  return {
+    overlay: `translate3d(${box.left - o.overlay.left}px, ${box.top - o.overlay.top}px, 0) scale(${sx}, ${sy})`,
+    // Radii stay fixed while it moves: animating them repaints every frame,
+    // which halved the frame rate on Android.
+    overlayRadius: `${c.cardRadius}px`,
+    hero: place(o.hero, hero),
+    heroRadius: `${Math.max(c.imageRadius, o.heroRadius)}px`,
+    heroInner: `scale(${cover / nx}, ${cover / ny})`,
+    title: place(o.title, title),
+    counter: `scale(${1 / sx}, ${1 / sy})`,
+  };
+}
+
+function applyFrame(t: FlipTargets, f: FlipFrame) {
+  t.overlay.style.transform = f.overlay;
+  t.overlay.style.borderRadius = f.overlayRadius;
+  t.hero.style.transform = f.hero;
+  t.hero.style.borderRadius = f.heroRadius;
+  t.heroInner.style.transform = f.heroInner;
+  t.title.style.transform = f.title;
+  t.ghost.style.transform = f.counter;
+}
+
+/**
+ * Plays the FLIP with the Web Animations API: transforms only, so every
+ * frame runs on the compositor. The details are hidden while it moves.
+ */
+function runFlip(
+  t: FlipTargets,
+  c: CardRects,
+  o: OpenRects,
+  direction: "open" | "close",
+  duration: number
+): Animation[] {
+  const frames: FlipFrame[] = [];
+  for (let i = 0; i <= FLIP_SAMPLES; i++) {
+    const eased = EXPAND_EASE(i / FLIP_SAMPLES);
+    frames.push(flipFrame(c, o, direction === "open" ? eased : 1 - eased));
+  }
+  // Fixed radii for the whole move (see flipFrame).
+  t.overlay.style.borderRadius = frames[0].overlayRadius;
+  t.hero.style.borderRadius = frames[0].heroRadius;
+  const animate = (el: HTMLElement, pick: (f: FlipFrame) => string) =>
+    el.animate(
+      frames.map((f, i) => ({ transform: pick(f), offset: i / FLIP_SAMPLES })),
+      { duration, easing: "linear", fill: "forwards" }
+    );
+  return [
+    animate(t.overlay, (f) => f.overlay),
+    animate(t.hero, (f) => f.hero),
+    animate(t.heroInner, (f) => f.heroInner),
+    animate(t.title, (f) => f.title),
+    animate(t.ghost, (f) => f.counter),
+  ];
+}
+
+const allFinished = (anims: Animation[]) =>
+  Promise.all(anims.map((a) => a.finished)).then(() => undefined);
+
+/* ---------- Page: recede, scroll lock (DOM the component does not own) ---------- */
+
+interface PageLock {
+  htmlOverflow: string;
+  bodyOverflow: string;
+  bodyPaddingRight: string;
+  cardOpacity: string;
+  recede: HTMLElement | null;
+  recedeCss: string;
+  blockTouch: (event: TouchEvent) => void;
+}
 
 function fillGhost(ghost: HTMLElement, card: HTMLElement) {
   const clone = card.cloneNode(true) as HTMLElement;
@@ -119,58 +292,60 @@ function fillGhost(ghost: HTMLElement, card: HTMLElement) {
   ghost.replaceChildren(clone);
 }
 
-/** Hides the card, locks page scroll and makes the page recede. */
-function takeOverPage(card: HTMLElement, reducedMotion: boolean) {
-  card.style.visibility = "hidden";
-
-  // Lock background scroll without the page jumping sideways when the
-  // scrollbar disappears.
-  const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-  const body: BodyStyle = {
-    overflow: document.body.style.overflow,
-    paddingRight: document.body.style.paddingRight,
+/**
+ * Locks background scrolling without touching the scroll position:
+ * overflow: hidden on <html> (which iOS Safari honours) plus a touchmove
+ * guard for anything outside the overlay. No position: fixed / scrollTo,
+ * so the page never jumps.
+ */
+function lockPage(overlay: HTMLElement, card: HTMLElement): PageLock {
+  const html = document.documentElement;
+  const body = document.body;
+  const scrollbar = window.innerWidth - html.clientWidth;
+  const recede = card.closest<HTMLElement>("section") ?? document.querySelector("main");
+  const blockTouch = (event: TouchEvent) => {
+    if (!overlay.contains(event.target as Node)) event.preventDefault();
   };
-  document.body.style.overflow = "hidden";
-  if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
-
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const saved: SavedStyle[] = getRecedeTargets().map((el) => {
-    const entry = { el, cssText: el.style.cssText };
-    const rect = el.getBoundingClientRect();
-    // Scale around the middle of the viewport, not the middle of a
-    // page-tall element, so what the user is looking at recedes in place.
-    el.style.transformOrigin = `${vw / 2 - rect.left}px ${vh / 2 - rect.top}px`;
-    el.style.transition = RECEDE_TRANSITION;
-    return entry;
-  });
-  // Next frame: apply the receded state so it transitions.
-  requestAnimationFrame(() => {
-    for (const { el } of saved) {
-      el.style.transform = "scale(0.94)";
-      el.style.filter = reducedMotion ? "none" : "blur(6px)";
-      el.style.opacity = "0.45";
-      el.style.pointerEvents = "none";
-    }
-  });
-  return { saved, body };
+  const lock: PageLock = {
+    htmlOverflow: html.style.overflow,
+    bodyOverflow: body.style.overflow,
+    bodyPaddingRight: body.style.paddingRight,
+    cardOpacity: card.style.opacity,
+    recede,
+    recedeCss: recede?.style.cssText ?? "",
+    blockTouch,
+  };
+  html.style.overflow = "hidden";
+  html.dataset.carOpen = "";
+  body.style.overflow = "hidden";
+  if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
+  document.addEventListener("touchmove", blockTouch, { passive: false });
+  return lock;
 }
 
-/** Brings the page back to the front (animated). */
-function releaseRecede(saved: SavedStyle[]) {
-  for (const { el } of saved) {
-    el.style.transform = "scale(1)";
-    el.style.filter = "blur(0px)";
-    el.style.opacity = "1";
-  }
+/** Card rects as they are with the grid at full size (it may be receded). */
+function measureCardUnreceded(source: ExpandSource, lock: PageLock | null): CardRects {
+  const el = lock?.recede;
+  if (!el || !el.style.transform) return measureCard(source);
+  const { transition, transform } = el.style;
+  el.style.transition = "none";
+  el.style.transform = "none";
+  const rects = measureCard(source);
+  el.style.transform = transform;
+  void el.offsetWidth; // commit the receded state again before animating
+  el.style.transition = transition;
+  return rects;
 }
 
-/** Puts every touched element back exactly as it was. */
-function restorePage(saved: SavedStyle[], body: BodyStyle, card: HTMLElement) {
-  for (const { el, cssText } of saved) el.style.cssText = cssText;
-  document.body.style.overflow = body.overflow;
-  document.body.style.paddingRight = body.paddingRight;
-  card.style.visibility = "";
+function unlockPage(lock: PageLock, card: HTMLElement) {
+  const html = document.documentElement;
+  html.style.overflow = lock.htmlOverflow;
+  delete html.dataset.carOpen;
+  document.body.style.overflow = lock.bodyOverflow;
+  document.body.style.paddingRight = lock.bodyPaddingRight;
+  document.removeEventListener("touchmove", lock.blockTouch);
+  if (lock.recede) lock.recede.style.cssText = lock.recedeCss;
+  card.style.opacity = lock.cardOpacity;
 }
 
 export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayProps) {
@@ -180,17 +355,26 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
   const prefersReducedMotion = useReducedMotion();
 
   const overlayRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLDivElement>(null);
+  const heroInnerRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
+  const detailsRef = useRef<HTMLDivElement>(null);
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const timersRef = useRef<number[]>([]);
   const historyPushedRef = useRef(false);
   const closingRef = useRef(false);
-  const savedStylesRef = useRef<SavedStyle[]>([]);
+  const lockRef = useRef<PageLock | null>(null);
+  const animationsRef = useRef<Animation[]>([]);
+  const openedRef = useRef<Promise<void>>(Promise.resolve());
   const restoreFocusRef = useRef<HTMLElement | null>(null);
-  const bodyStyleRef = useRef<BodyStyle>({ overflow: "", paddingRight: "" });
 
   const [phase, setPhase] = useState<Phase>("measure");
-  const [geom, setGeom] = useState<Geometry>(() => measure(source));
+  // Size of the card snapshot; read on first render, before anything changes.
+  const [cardSize] = useState(() => {
+    const r = source.card.getBoundingClientRect();
+    return { width: r.width, height: r.height };
+  });
 
   const [selectedTrimIdx, setSelectedTrimIdx] = useState(source.trimIdx);
   const [selectedColorIdx, setSelectedColorIdx] = useState(source.colorIdx);
@@ -198,39 +382,80 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
   const [slideDirection, setSlideDirection] = useState(1);
 
   const expandMs = prefersReducedMotion ? 1 : EXPAND_MS;
-  const detailsOutMs = prefersReducedMotion ? 1 : DETAILS_OUT_MS;
 
-  const later = useCallback((fn: () => void, ms: number) => {
-    timersRef.current.push(window.setTimeout(fn, ms));
+  const getTargets = useCallback((): FlipTargets | null => {
+    const overlay = overlayRef.current;
+    const hero = heroRef.current;
+    const heroInner = heroInnerRef.current;
+    const title = titleRef.current;
+    const ghost = ghostRef.current;
+    const details = detailsRef.current;
+    if (!overlay || !hero || !heroInner || !title || !ghost || !details) return null;
+    return { overlay, hero, heroInner, title, ghost, details };
   }, []);
 
-  const restoreBackground = useCallback(() => {
-    restorePage(savedStylesRef.current, bodyStyleRef.current, source.card);
-    savedStylesRef.current = [];
+  const releasePage = useCallback(() => {
+    if (lockRef.current) unlockPage(lockRef.current, source.card);
+    lockRef.current = null;
   }, [source.card]);
 
   /* ---------- Open ---------- */
 
   useLayoutEffect(() => {
     restoreFocusRef.current = document.activeElement as HTMLElement | null;
+    const targets = getTargets();
+    if (!targets) return;
 
-    // Snapshot of the card that fades out over the first frames, so the
-    // overlay starts out looking exactly like the card it replaces.
-    if (ghostRef.current) fillGhost(ghostRef.current, source.card);
-    const { saved, body } = takeOverPage(source.card, Boolean(prefersReducedMotion));
-    savedStylesRef.current = saved;
-    bodyStyleRef.current = body;
+    // 1. Measure first, before the page is locked or changed in any way.
+    const cardRects = measureCard(source);
+    fillGhost(targets.ghost, source.card);
+    const openRects = measureOpen(targets);
 
-    // Commit the collapsed frame before switching to the expanded one.
-    overlayRef.current?.getBoundingClientRect();
-    const raf = requestAnimationFrame(() => {
-      setPhase("expanding");
-      later(() => {
-        if (!closingRef.current) {
-          setPhase("open");
-          backButtonRef.current?.focus({ preventScroll: true });
-        }
-      }, expandMs);
+    // 2. Paint the first frame exactly over the card (before the browser's
+    //    first paint of the overlay, since this is a layout effect).
+    applyFrame(targets, flipFrame(cardRects, openRects, 0));
+
+    // 3. Lock scrolling (scroll position untouched).
+    lockRef.current = lockPage(targets.overlay, source.card);
+
+    // 4. Double rAF: the first frame is on screen before anything moves.
+    let raf2 = 0;
+    let resolveOpened: () => void = () => {};
+    openedRef.current = new Promise<void>((resolve) => {
+      resolveOpened = resolve;
+    });
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        const lock = lockRef.current;
+        if (closingRef.current || !lock) return resolveOpened();
+        // The overlay now covers the card: hide the card (no unmount, no
+        // state change).
+        source.card.style.opacity = "0";
+        setPhase("expanding");
+        // Have the full-size photo decoded before the clock starts, so the
+        // first frames are not lost to decoding (capped: never wait long).
+        const img = targets.heroInner.querySelector("img");
+        const decoded = Promise.race([
+          img?.decode?.().catch(() => {}),
+          new Promise((resolve) => window.setTimeout(resolve, 120)),
+        ]);
+        void decoded
+          .then(() => {
+            if (closingRef.current) return Promise.reject();
+            const anims = runFlip(targets, cardRects, openRects, "open", expandMs);
+            animationsRef.current = anims;
+            return allFinished(anims);
+          })
+          .then(() => {
+            if (closingRef.current) return;
+            clearFrame(targets);
+            animationsRef.current.forEach((a) => a.cancel());
+            setPhase("open");
+            backButtonRef.current?.focus({ preventScroll: true });
+          })
+          .catch(() => {})
+          .finally(resolveOpened);
+      });
     });
 
     // Let the browser / phone back gesture close the car instead of leaving.
@@ -242,9 +467,13 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
 
     const timers = timersRef.current;
     return () => {
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      resolveOpened();
       timers.forEach((id) => window.clearTimeout(id));
-      restoreBackground();
+      animationsRef.current.forEach((a) => a.cancel());
+      animationsRef.current = [];
+      releasePage();
     };
     // Runs once per opened card.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -255,21 +484,34 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
   const runClose = useCallback(() => {
     if (closingRef.current) return;
     closingRef.current = true;
-    setPhase("fadingOut");
+    // Shrink back onto the card's own photo, not the last one viewed.
+    setActivePhotoIdx(null);
+    setSelectedColorIdx(source.colorIdx);
 
-    later(() => {
-      overlayRef.current?.scrollTo({ top: 0 });
-      setGeom(measure(source));
-      setPhase("collapsing");
-      releaseRecede(savedStylesRef.current);
-
-      later(() => {
-        restoreBackground();
+    const finish = () => {
+      releasePage(); // also restores the card's opacity
+      // One frame with the card back under the overlay, then remove it.
+      requestAnimationFrame(() => {
         restoreFocusRef.current?.focus?.({ preventScroll: true });
         onClosed();
-      }, expandMs + 30);
-    }, detailsOutMs);
-  }, [detailsOutMs, expandMs, later, onClosed, restoreBackground, source]);
+      });
+    };
+
+    // If the card is still opening, let it land first (no jump).
+    void openedRef.current.then(() => {
+        const targets = getTargets();
+        const lock = lockRef.current;
+        if (!targets || !lock) return finish();
+        animationsRef.current.forEach((a) => a.cancel());
+        targets.overlay.scrollTop = 0; // the overlay's own scroll, not the page
+        const openRects = measureOpen(targets);
+        const cardRects = measureCardUnreceded(source, lock);
+        setPhase("collapsing");
+        const anims = runFlip(targets, cardRects, openRects, "close", expandMs);
+        animationsRef.current = anims;
+        allFinished(anims).then(finish, finish);
+    });
+  }, [expandMs, getTargets, onClosed, releasePage, source]);
 
   /** Close from the UI: go back through the history entry we pushed. */
   const requestClose = useCallback(() => {
@@ -348,54 +590,17 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
   const [placeholderRetired, setPlaceholderRetired] = useState(false);
   if (photoChanged && !placeholderRetired) setPlaceholderRetired(true);
 
-  /* ---------- Geometry per phase ---------- */
-
-  const expanded = phase === "expanding" || phase === "open" || phase === "fadingOut";
-
-  const overlayStyle: CSSProperties = expanded
-    ? { top: 0, left: 0, width: "100vw", height: "100dvh", borderRadius: 0 }
-    : {
-        top: geom.top,
-        left: geom.left,
-        width: geom.width,
-        height: geom.height,
-        borderRadius: geom.radius,
-      };
-
-  const heroStyle: CSSProperties = expanded
-    ? {
-        top: "var(--hero-top)",
-        left: "calc((100% - var(--hero-w)) / 2)",
-        width: "var(--hero-w)",
-        height: "var(--hero-h)",
-        borderRadius: "var(--hero-radius)",
-      }
-    : {
-        top: geom.img.top,
-        left: geom.img.left,
-        width: geom.img.width,
-        height: geom.img.height,
-        borderRadius: geom.img.radius,
-      };
-
-  const titleStyle: CSSProperties = expanded
-    ? {
-        top: "calc(var(--hero-top) + var(--hero-h) + 20px)",
-        right: "var(--inset)",
-        maxWidth: "calc(100% - 2 * var(--inset))",
-        fontSize: "var(--title-size)",
-      }
-    : {
-        top: geom.title.top,
-        right: geom.title.right,
-        maxWidth: geom.title.width,
-        fontSize: geom.title.fontSize,
-      };
-
   const chromeVisible = phase === "expanding" || phase === "open";
+  const backdropVisible = chromeVisible;
 
   return createPortal(
     <>
+      {/* Plain dimming layer behind the card (no blur) */}
+      <div
+        className="car-expand-backdrop"
+        data-visible={backdropVisible}
+        aria-hidden="true"
+      />
       <div
         ref={overlayRef}
         role="dialog"
@@ -404,10 +609,10 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
         dir="rtl"
         data-phase={phase}
         className="car-expand"
-        style={overlayStyle}
       >
         {/* Photo: stays on screen for the whole transition */}
-        <div className={`car-expand-hero group`} style={heroStyle}>
+        <div ref={heroRef} className="car-expand-hero group">
+          <div ref={heroInnerRef} className="car-expand-hero-inner">
           {/* Only until the photo first changes: after that it would show
               through the half-transparent slides while flipping. */}
           {placeholderSrc && displayImage === source.imageUrl && !placeholderRetired && (
@@ -444,10 +649,11 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
               </div>
             )}
           </SmoothGalleryStage>
+          </div>
         </div>
 
         {/* Title: stays on screen and grows into the page heading */}
-        <h2 id="expanded-car-title" className="car-expand-title" style={titleStyle}>
+        <h2 ref={titleRef} id="expanded-car-title" className="car-expand-title">
           {car.modelAr}
         </h2>
 
@@ -455,11 +661,12 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
         <div
           ref={ghostRef}
           className="car-expand-ghost"
-          style={{ width: geom.width, height: geom.height }}
+          style={{ width: cardSize.width, height: cardSize.height }}
           aria-hidden="true"
         />
 
         {/* Everything else: fades and slides up after the card starts growing */}
+        <div ref={detailsRef} className="car-expand-details-frame">
         <div className="car-expand-details">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs sm:text-sm">
             <span className="font-latin font-extrabold text-gold-600 tracking-[0.12em] uppercase">
@@ -617,6 +824,7 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
             </section>
           </div>
         </div>
+        </div>
       </div>
 
       {/* Back / close controls */}
@@ -629,24 +837,11 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
           ref={backButtonRef}
           type="button"
           onClick={requestClose}
+          aria-label="رجوع: إغلاق تفاصيل السيارة"
           className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-white/90 backdrop-blur-md text-navy-900 text-sm font-bold border border-border-subtle shadow-md hover:border-gold-500 cursor-pointer"
         >
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
           <span>رجوع</span>
-        </button>
-      </div>
-      <div
-        className="car-expand-chrome"
-        data-visible={chromeVisible}
-        style={{ left: "calc(12px + env(safe-area-inset-left, 0px))" }}
-      >
-        <button
-          type="button"
-          onClick={requestClose}
-          aria-label="إغلاق تفاصيل السيارة"
-          className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/90 backdrop-blur-md text-navy-900 border border-border-subtle shadow-md hover:border-gold-500 cursor-pointer"
-        >
-          <X className="w-5 h-5" aria-hidden="true" />
         </button>
       </div>
     </>,

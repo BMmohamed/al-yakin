@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
@@ -27,12 +28,29 @@ export function FloatingWhatsApp() {
     phone: homepage.whatsappNumber,
   });
 
+  // Step aside once the footer (which has its own contact buttons) is on screen.
+  const [footerInView, setFooterInView] = useState(false);
+  useEffect(() => {
+    const footer = document.querySelector("footer");
+    if (!footer) return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setFooterInView(entry.isIntersecting)
+    );
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, [pathname]);
+
   return (
+    // Hidden while a car card is open (html[data-car-open], see globals.css).
+    <div
+      className={`floating-whatsapp fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 transition-[opacity,transform] duration-300 ${
+        footerInView ? "opacity-0 translate-y-4 pointer-events-none" : ""
+      }`}
+    >
     <motion.div
       initial={{ opacity: 0, scale: 0.85, y: 16 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ duration: 0.45, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed bottom-5 left-4 sm:bottom-6 sm:left-6 z-40"
     >
       <motion.a
         href={inquiry.url}
@@ -48,15 +66,16 @@ export function FloatingWhatsApp() {
         whileHover={{ y: -2, scale: 1.02 }}
         whileTap={{ scale: 0.97 }}
         aria-label="تواصل مباشر عبر واتساب مع معرض اليقين"
-        className="group relative inline-flex items-center gap-2.5 px-5 py-3.5 rounded-full bg-[#15803D] text-white border border-[#25D366]/75 hover:bg-[#166534] hover:border-[#4ADE80] shadow-[0_16px_38px_-10px_rgba(21,128,61,0.55)] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2"
+        className="group relative inline-flex items-center gap-2.5 p-3 sm:px-5 sm:py-3.5 rounded-full bg-[#15803D] text-white border border-[#25D366]/75 hover:bg-[#166534] hover:border-[#4ADE80] shadow-[0_16px_38px_-10px_rgba(21,128,61,0.55)] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2"
       >
-        <span className="relative flex items-center justify-center w-6 h-6 rounded-full bg-[#25D366] text-white shrink-0">
-          <WhatsAppIcon className="w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110" />
+        <span className="relative flex items-center justify-center w-7 h-7 sm:w-6 sm:h-6 rounded-full bg-[#25D366] text-white shrink-0">
+          <WhatsAppIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5 transition-transform duration-200 group-hover:scale-110" />
         </span>
-        <span className="inline-block text-sm font-bold tracking-tight whitespace-nowrap">
+        <span className="hidden sm:inline-block text-sm font-bold tracking-tight whitespace-nowrap">
           تواصل عبر واتساب
         </span>
       </motion.a>
     </motion.div>
+    </div>
   );
 }

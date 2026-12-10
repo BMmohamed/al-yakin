@@ -259,7 +259,7 @@ export function BrandStrip() {
         {/* Infinite RTL-compatible Marquee (pauses cleanly on hover) */}
         <div
           dir="ltr"
-          className="marquee-group relative overflow-hidden py-1"
+          className="marquee-group relative overflow-hidden [contain:paint] py-1"
           aria-label="شريط العلامات التجارية المتوفرة في المعرض"
         >
           <div

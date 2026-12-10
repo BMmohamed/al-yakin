@@ -6,7 +6,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { TRIM_COMPARISON_ENABLED } from "@/lib/features";
-import { useHomeIntro } from "@/components/layout/HomeIntroContext";
 
 // `short` is shown on phones so every link fits on one row without a menu.
 const NAV_LINKS = [
@@ -24,8 +23,6 @@ export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [homeHref, setHomeHref] = useState<string>("/#top");
   const pathname = usePathname();
-  // Home page only: stays hidden until the intro video reveals it.
-  const { chromeHidden } = useHomeIntro();
   // Inner pages highlight their own link; on the home page follow the clicked anchor.
   const activeHref = pathname.startsWith("/cars")
     ? "/cars"
@@ -45,10 +42,7 @@ export function Navbar() {
 
   return (
     <header
-      inert={chromeHidden}
-      className={`sticky top-0 z-50 border-b [transition:opacity_700ms_ease-out,background-color_300ms,border-color_300ms,box-shadow_300ms] ${
-        chromeHidden ? "opacity-0 pointer-events-none" : "opacity-100"
-      } ${
+      className={`sticky top-0 z-50 border-b [transition:background-color_300ms,border-color_300ms,box-shadow_300ms] ${
         isScrolled
           ? "bg-white/95 backdrop-blur-lg border-border-subtle shadow-[0_10px_30px_-14px_rgba(11,30,62,0.14)]"
           : "bg-white/85 backdrop-blur-md border-border-subtle/80"

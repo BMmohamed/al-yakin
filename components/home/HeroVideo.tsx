@@ -2,17 +2,24 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, MessageCircle, Sparkles } from "lucide-react";
-import { useHomeIntro } from "@/components/layout/HomeIntroContext";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import { getGeneralInquiryWhatsAppUrl } from "@/lib/whatsapp";
 
 const VIDEO_SRC = "/videos/hero-intro.mp4";
 /** Light-grey studio backdrop of the video; letterboxing blends into it. */
 const STUDIO_BG = "#91929B";
-/** Playback time (s) at which the navbar and CTAs fade in. */
+/** Playback time (s) at which the CTAs fade in. */
 const REVEAL_AT_SECONDS = 2.6;
 /** Safety net: never keep the UI hidden longer than this (ms). */
 const REVEAL_FALLBACK_MS = 3000;
+
+/**
+ * The <video> is written as raw HTML so the server-rendered markup carries
+ * the `muted` attribute (React only sets it as a property after hydration).
+ * iOS Safari autoplays only videos that are muted in the markup, so this
+ * starts playback as soon as the HTML arrives, without waiting for React.
+ */
+const VIDEO_HTML = `<video src="${VIDEO_SRC}" autoplay muted playsinline webkit-playsinline preload="auto" disablepictureinpicture aria-hidden="true" tabindex="-1" class="block w-full aspect-video object-contain" style="background-color:${STUDIO_BG}"></video>`;
 
 /** Small trust badges under the CTAs: edit the wording here. */
 const HERO_BADGES = [
@@ -20,10 +27,9 @@ const HERO_BADGES = [
 ] as const;
 
 export function HeroVideo() {
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoHostRef = useRef<HTMLDivElement>(null);
   const revealedRef = useRef(false);
   const [revealed, setRevealed] = useState(false);
-  const { revealChrome } = useHomeIntro();
   const { homepage } = useShowroomStore();
   const whatsappUrl = getGeneralInquiryWhatsAppUrl(homepage.whatsappNumber);
 
@@ -31,13 +37,10 @@ export function HeroVideo() {
     if (revealedRef.current) return;
     revealedRef.current = true;
     setRevealed(true);
-    revealChrome();
-  }, [revealChrome]);
+  }, []);
 
   /** Stop playback and rest on the final frame. */
-  const showLastFrame = useCallback(() => {
-    const video = videoRef.current;
-    if (!video) return;
+  const showLastFrame = useCallback((video: HTMLVideoElement) => {
     video.pause();
     const seek = () => {
       if (Number.isFinite(video.duration)) {
@@ -49,32 +52,53 @@ export function HeroVideo() {
   }, []);
 
   useEffect(() => {
-    const video = videoRef.current;
+    const video = videoHostRef.current?.querySelector("video");
     if (!video) return;
+    video.muted = true;
+    video.defaultMuted = true;
+
+    const onTimeUpdate = () => {
+      if (video.currentTime >= REVEAL_AT_SECONDS) reveal();
+    };
+    video.addEventListener("timeupdate", onTimeUpdate);
+    video.addEventListener("ended", reveal);
+    video.addEventListener("error", reveal);
+
+    const resumeEvents = ["touchstart", "pointerdown", "scroll", "keydown"] as const;
+    const resumeOnInteraction = () => {
+      removeResume();
+      video.play()?.catch(() => showLastFrame(video));
+    };
+    const removeResume = () =>
+      resumeEvents.forEach((type) => window.removeEventListener(type, resumeOnInteraction));
 
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
     if (prefersReducedMotion) {
-      showLastFrame();
+      showLastFrame(video);
       reveal();
-      return;
+    } else if (video.paused && !video.ended) {
+      // Usually already playing from the HTML autoplay. If the browser blocked
+      // it (e.g. iOS Low Power Mode), show the buttons now and start the video
+      // on the visitor's first touch instead of leaving it frozen.
+      video.play()?.catch(() => {
+        reveal();
+        resumeEvents.forEach((type) =>
+          window.addEventListener(type, resumeOnInteraction, { once: true, passive: true })
+        );
+      });
     }
 
-    // Autoplay can be blocked (data saver, browser policy): skip to the end.
-    video.play()?.catch(() => {
-      showLastFrame();
-      reveal();
-    });
-
     const fallback = window.setTimeout(reveal, REVEAL_FALLBACK_MS);
-    return () => window.clearTimeout(fallback);
+    return () => {
+      window.clearTimeout(fallback);
+      removeResume();
+      video.removeEventListener("timeupdate", onTimeUpdate);
+      video.removeEventListener("ended", reveal);
+      video.removeEventListener("error", reveal);
+    };
   }, [reveal, showLastFrame]);
-
-  const handleTimeUpdate = () => {
-    const video = videoRef.current;
-    if (video && video.currentTime >= REVEAL_AT_SECONDS) reveal();
-  };
 
   return (
     <section
@@ -89,20 +113,11 @@ export function HeroVideo() {
       {/* On desktop the frame is as wide as possible while still fitting under
           the navbar; on phones it is the full 16:9 frame (never cropped). */}
       <div className="relative mx-auto w-full lg:w-[min(100%,calc((100svh-5rem)*16/9))]">
-        <video
-          ref={videoRef}
-          src={VIDEO_SRC}
-          autoPlay
-          muted
-          playsInline
-          preload="auto"
-          onTimeUpdate={handleTimeUpdate}
-          onEnded={reveal}
-          onError={reveal}
-          aria-hidden="true"
-          tabIndex={-1}
-          className="block w-full aspect-video object-contain"
-          style={{ backgroundColor: STUDIO_BG }}
+        <div
+          ref={videoHostRef}
+          className="contents"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: VIDEO_HTML }}
         />
 
         {/* CTA cluster: below the video on phones, in a column right under the
