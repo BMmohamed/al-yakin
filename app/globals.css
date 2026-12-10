@@ -118,7 +118,11 @@ body {
   --gutter: 16px;
   --content-max: 1100px;
   --inset: max(var(--gutter), calc((100vw - var(--content-max)) / 2));
+  /* Expanded photo frame. Phones: full-bleed strip at the top. */
   --hero-h: clamp(220px, min(58vh, 68vw), 640px);
+  --hero-w: 100%;
+  --hero-top: 0px;
+  --hero-radius: 0px;
   --title-size: clamp(22px, 3.4vw, 38px);
 
   position: fixed;
@@ -126,6 +130,8 @@ body {
   overflow: hidden;
   overscroll-behavior: contain;
   background: var(--surface-card, #fff);
+  background-image: var(--pattern-damask);
+  background-size: 96px 96px;
   box-shadow: 0 30px 80px -24px rgba(11, 30, 62, 0.45);
   transition:
     top var(--expand-duration) var(--expand-ease),
@@ -140,6 +146,20 @@ body {
 @media (min-width: 640px) {
   .car-expand {
     --gutter: 32px;
+  }
+}
+
+/* Wider screens: a full-bleed strip would crop (zoom into) the 16:10 car
+   photos, so show the whole photo in a centered 16:10 frame instead. */
+@media (min-width: 768px) {
+  .car-expand {
+    --hero-top: 24px;
+    --hero-h: min(
+      70vh - 24px,
+      (min(100vw, var(--content-max)) - 2 * var(--gutter)) * 0.625
+    );
+    --hero-w: calc(var(--hero-h) * 1.6);
+    --hero-radius: 18px;
   }
 }
 
@@ -171,6 +191,9 @@ body {
 }
 
 .car-expand-hero {
+  /* Above .car-expand-details: its transform paints it over the photo, and
+     its top padding would otherwise swallow swipes and arrow clicks. */
+  z-index: 1;
   overflow: hidden;
   background: var(--navy-900, #0b1e3e);
 }
@@ -184,6 +207,7 @@ body {
 }
 
 .car-expand-title {
+  z-index: 1;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -197,6 +221,7 @@ body {
 
 .car-expand-ghost {
   position: absolute;
+  z-index: 2;
   top: 0;
   left: 0;
   pointer-events: none;
@@ -243,7 +268,7 @@ body {
 }
 
 .car-expand-details {
-  padding-top: calc(var(--hero-h) + 20px + var(--title-size) * 1.375 + 6px);
+  padding-top: calc(var(--hero-top) + var(--hero-h) + 20px + var(--title-size) * 1.375 + 6px);
   padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
   width: min(100% - 2 * var(--gutter), var(--content-max));
   margin-inline: auto;
@@ -271,4 +296,19 @@ body {
     transition-duration: 1ms !important;
     transition-delay: 0s !important;
   }
+}
+
+/* ---------- Site-wide Damascene backdrop ----------
+   A fine Islamic-geometric lattice (8-point khatam stars joined by
+   crosses) in navy with tiny gold dots, at very low opacity. It only adds
+   a background image, so it sits on top of whatever bg colour an element
+   already has. Strength lives in the SVG (stroke-opacity / fill-opacity). */
+:root {
+  --pattern-damask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%230B1E3E' stroke-opacity='0.04' stroke-width='1'%3E%3Cpolygon points='31.3,31.3 64.7,31.3 64.7,64.7 31.3,64.7'/%3E%3Cpolygon points='48.0,24.4 71.6,48.0 48.0,71.6 24.4,48.0'/%3E%3Cpath d='M48.0,24.4L48.0,0.0'/%3E%3Cpath d='M71.6,48.0L96.0,48.0'/%3E%3Cpath d='M48.0,71.6L48.0,96.0'/%3E%3Cpath d='M24.4,48.0L0.0,48.0'/%3E%3Cpath d='M31.3,31.3L0.0,0.0'/%3E%3Cpath d='M64.7,31.3L96.0,0.0'/%3E%3Cpath d='M64.7,64.7L96.0,96.0'/%3E%3Cpath d='M31.3,64.7L0.0,96.0'/%3E%3Cpath d='M0,-9L9,0L0,9L-9,0Z'/%3E%3Cpath d='M96,-9L105,0L96,9L87,0Z'/%3E%3Cpath d='M96,87L105,96L96,105L87,96Z'/%3E%3Cpath d='M0,87L9,96L0,105L-9,96Z'/%3E%3Cpolygon points='56.5,48.0 54.0,54.0 48.0,56.5 42.0,54.0 39.5,48.0 42.0,42.0 48.0,39.5 54.0,42.0'/%3E%3C/g%3E%3Cg fill='%23B89B67' fill-opacity='0.11'%3E%3Ccircle cx='48.0' cy='48.0' r='1.8'/%3E%3Ccircle cx='0' cy='0' r='1.4'/%3E%3Ccircle cx='96' cy='0' r='1.4'/%3E%3Ccircle cx='0' cy='96' r='1.4'/%3E%3Ccircle cx='96' cy='96' r='1.4'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.bg-pattern {
+  background-image: var(--pattern-damask);
+  background-size: 96px 96px;
+  background-position: center top;
 }

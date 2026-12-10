@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function ComparePage() {
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-surface bg-pattern">
       <div className="bg-navy-900 text-white border-b border-gold-500/25">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between gap-4">
           <nav

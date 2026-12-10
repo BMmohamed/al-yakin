@@ -238,7 +238,7 @@ export function BrandStrip() {
     <section
       id="brands"
       aria-labelledby="brands-strip-heading"
-      className="bg-surface-card border-y border-border-subtle py-9"
+      className="bg-surface-card bg-pattern border-y border-border-subtle py-9"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <FadeUp className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">

@@ -162,7 +162,7 @@ export function CarsCatalogClient() {
     sortBy !== "default";
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-surface bg-pattern">
       {/* Navy Catalog Header */}
       <section className="bg-navy-900 text-white py-12 lg:py-16 border-b border-gold-500/25">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-4">

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Armchair,
   ArrowRight,
@@ -10,7 +11,6 @@ import {
   ChevronLeft,
   Cog,
   Compass,
-  Copy,
   Fuel,
   Gauge,
   MessageCircle,
@@ -218,6 +218,14 @@ export function CarDetailPageClient({
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [slideDirection, setSlideDirection] = useState(1);
   const [copiedLink, setCopiedLink] = useState(false);
+  const router = useRouter();
+
+  // Same "رجوع" as the expanded car card: go back to where the visitor came
+  // from; with no earlier page in this tab (a shared link), open the catalog.
+  const handleBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.push("/cars");
+  };
 
   if (!car && loadState.status === "loading") {
     return <CarDetailSkeleton />;
@@ -225,7 +233,7 @@ export function CarDetailPageClient({
 
   if (!car && loadState.status === "error") {
     return (
-      <div className="min-h-[60vh] bg-surface max-w-3xl mx-auto px-4 py-12">
+      <div className="min-h-[60vh] bg-surface bg-pattern max-w-3xl mx-auto px-4 py-12">
         <CarsLoadError message={loadState.errorMessage} />
       </div>
     );
@@ -350,13 +358,22 @@ export function CarDetailPageClient({
   ];
 
   return (
-    <div className="min-h-screen bg-surface pb-16">
+    <div className="min-h-screen bg-surface bg-pattern pb-16">
       {/* Top Breadcrumb & Share Bar */}
       <div className="bg-navy-900 text-white border-b border-gold-500/25">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="inline-flex shrink-0 items-center gap-1.5 h-10 px-4 rounded-full bg-white/90 backdrop-blur-md text-navy-900 text-sm font-bold border border-border-subtle shadow-md hover:border-gold-500 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+          >
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            <span>رجوع</span>
+          </button>
           <nav
             aria-label="مسار الصفحة"
-            className="flex items-center gap-1.5 text-xs sm:text-sm text-white/75"
+            className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm text-white/75 min-w-0"
           >
             <Link href="/" className="hover:text-gold-400 transition-colors">
               الرئيسية
@@ -371,23 +388,19 @@ export function CarDetailPageClient({
             <ChevronLeft className="w-3.5 h-3.5 text-white/40 shrink-0" />
             <span className="text-gold-400 font-bold">{car.modelAr}</span>
           </nav>
+          </div>
 
           <button
             type="button"
             onClick={handleCopyShareLink}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-navy-800 border border-white/15 text-xs font-bold text-white hover:border-gold-400 transition-colors cursor-pointer"
+            aria-label={copiedLink ? "تم نسخ رابط السيارة" : "مشاركة رابط السيارة"}
+            title={copiedLink ? "تم نسخ رابط السيارة" : "مشاركة رابط السيارة"}
+            className="ms-auto inline-flex shrink-0 items-center justify-center w-11 h-11 rounded-full bg-navy-800 border border-white/20 text-gold-400 hover:border-gold-400 hover:bg-navy-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
           >
             {copiedLink ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span>تم نسخ رابط السيارة</span>
-              </>
+              <Check className="w-5 h-5 text-emerald-400" aria-hidden="true" />
             ) : (
-              <>
-                <Share2 className="w-3.5 h-3.5 text-gold-400" />
-                <span>مشاركة رابط السيارة</span>
-                <Copy className="w-3 h-3 opacity-65" />
-              </>
+              <Share2 className="w-5 h-5" aria-hidden="true" />
             )}
           </button>
         </div>

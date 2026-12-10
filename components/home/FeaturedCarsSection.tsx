@@ -85,7 +85,7 @@ export function FeaturedCarsSection() {
     <section
       id="new-arrivals"
       aria-labelledby="featured-cars-heading"
-      className="py-16 lg:py-20 bg-surface"
+      className="py-16 lg:py-20 bg-surface bg-pattern"
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {/* Section Header with Gold Accent Line */}
