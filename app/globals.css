@@ -107,9 +107,11 @@ body {
 }
 
 /*
- * Homepage car grid: shared-element "expanding card" transition for the homepage car grid.
- * Geometry (top/left/width/height) is set inline by ExpandingCarOverlay;
- * this file only owns the timing and the collapsed/expanded visual states.
+ * Homepage car grid: shared-element "expanding card" transition.
+ * The overlay is laid out once, at its expanded size. ExpandingCarOverlay
+ * animates only transforms (FLIP: translate3d + scale, via the Web
+ * Animations API), so nothing is laid out again while it moves. This file
+ * owns the expanded layout and the fades.
  */
 
 .car-expand {
@@ -127,20 +129,42 @@ body {
 
   position: fixed;
   z-index: 1000;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   overscroll-behavior: contain;
   background: var(--surface-card, #fff);
   background-image: var(--pattern-damask);
   background-size: 96px 96px;
-  box-shadow: 0 30px 80px -24px rgba(11, 30, 62, 0.45);
-  transition:
-    top var(--expand-duration) var(--expand-ease),
-    left var(--expand-duration) var(--expand-ease),
-    width var(--expand-duration) var(--expand-ease),
-    height var(--expand-duration) var(--expand-ease),
-    border-radius var(--expand-duration) var(--expand-ease),
-    box-shadow var(--expand-duration) var(--expand-ease);
-  will-change: top, left, width, height;
+  transform-origin: 0 0;
+}
+
+/* Promote layers only while something moves. */
+.car-expand[data-phase="measure"],
+.car-expand[data-phase="expanding"],
+.car-expand[data-phase="collapsing"],
+.car-expand[data-phase="measure"] :is(.car-expand-hero, .car-expand-hero-inner, .car-expand-title, .car-expand-ghost, .car-expand-details-frame),
+.car-expand[data-phase="expanding"] :is(.car-expand-hero, .car-expand-hero-inner, .car-expand-title, .car-expand-ghost, .car-expand-details-frame),
+.car-expand[data-phase="collapsing"] :is(.car-expand-hero, .car-expand-hero-inner, .car-expand-title, .car-expand-ghost, .car-expand-details-frame) {
+  will-change: transform;
+}
+
+/* Plain dimming layer behind the card: opacity only, no blur. */
+.car-expand-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  pointer-events: none;
+  background: rgba(11, 30, 62, 0.28);
+  opacity: 0;
+  transition: opacity var(--expand-duration, 0.75s) cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.car-expand-backdrop[data-visible="true"] {
+  opacity: 1;
 }
 
 @media (min-width: 640px) {
@@ -169,33 +193,33 @@ body {
   overflow-y: auto;
 }
 
-.car-expand[data-phase="expanding"],
-.car-expand[data-phase="open"] {
-  box-shadow: none;
-}
-
 /* ---------- Persistent elements: photo + title ---------- */
 
 .car-expand-hero,
-.car-expand-title {
-  position: absolute;
-  transition:
-    top var(--expand-duration) var(--expand-ease),
-    left var(--expand-duration) var(--expand-ease),
-    right var(--expand-duration) var(--expand-ease),
-    width var(--expand-duration) var(--expand-ease),
-    max-width var(--expand-duration) var(--expand-ease),
-    height var(--expand-duration) var(--expand-ease),
-    border-radius var(--expand-duration) var(--expand-ease),
-    font-size var(--expand-duration) var(--expand-ease);
+.car-expand-title,
+.car-expand-ghost,
+.car-expand-details-frame {
+  transform-origin: 0 0;
 }
 
 .car-expand-hero {
+  position: absolute;
+  top: var(--hero-top);
+  left: calc((100% - var(--hero-w)) / 2);
+  width: var(--hero-w);
+  height: var(--hero-h);
+  border-radius: var(--hero-radius);
   /* Above .car-expand-details: its transform paints it over the photo, and
      its top padding would otherwise swallow swipes and arrow clicks. */
   z-index: 1;
   overflow: hidden;
   background: var(--navy-900, #0b1e3e);
+}
+
+.car-expand-hero-inner {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
 }
 
 .car-expand-hero-placeholder {
@@ -207,7 +231,12 @@ body {
 }
 
 .car-expand-title {
+  position: absolute;
   z-index: 1;
+  top: calc(var(--hero-top) + var(--hero-h) + 20px);
+  right: var(--inset);
+  max-width: calc(100% - 2 * var(--inset));
+  font-size: var(--title-size);
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -287,9 +316,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .car-expand,
-  .car-expand-hero,
-  .car-expand-title,
+  .car-expand-backdrop,
   .car-expand-ghost,
   .car-expand-details,
   .car-expand-chrome {
