@@ -46,7 +46,7 @@ export function FaqSection() {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="py-16 lg:py-20 bg-surface"
+      className="py-16 lg:py-20 bg-surface bg-pattern"
     >
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <FadeUp className="text-center space-y-3">

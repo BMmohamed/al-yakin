@@ -38,7 +38,7 @@ export default function RootLayout({
       dir="rtl"
       className={`${cairo.variable} ${montserrat.variable} scroll-smooth`}
     >
-      <body className="min-h-screen flex flex-col bg-surface text-navy-900 font-sans antialiased selection:bg-gold-500/20 selection:text-navy-900">
+      <body className="min-h-screen flex flex-col bg-surface bg-pattern text-navy-900 font-sans antialiased selection:bg-gold-500/20 selection:text-navy-900">
         <SiteShell>{children}</SiteShell>
         <Analytics />
       </body>

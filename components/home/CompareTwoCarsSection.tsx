@@ -116,7 +116,7 @@ export function CompareTwoCarsSection() {
     <section
       id="compare-cars"
       aria-labelledby="compare-two-cars-heading"
-      className="py-16 lg:py-20 bg-white border-y border-border-subtle"
+      className="py-16 lg:py-20 bg-white bg-pattern border-y border-border-subtle"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <FadeUp className="flex flex-col md:flex-row md:items-end justify-between gap-4">

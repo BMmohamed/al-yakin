@@ -233,7 +233,7 @@ export function CarDetailPageClient({
 
   if (!car && loadState.status === "error") {
     return (
-      <div className="min-h-[60vh] bg-surface max-w-3xl mx-auto px-4 py-12">
+      <div className="min-h-[60vh] bg-surface bg-pattern max-w-3xl mx-auto px-4 py-12">
         <CarsLoadError message={loadState.errorMessage} />
       </div>
     );
@@ -358,7 +358,7 @@ export function CarDetailPageClient({
   ];
 
   return (
-    <div className="min-h-screen bg-surface pb-16">
+    <div className="min-h-screen bg-surface bg-pattern pb-16">
       {/* Top Breadcrumb & Share Bar */}
       <div className="bg-navy-900 text-white border-b border-gold-500/25">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-3">
