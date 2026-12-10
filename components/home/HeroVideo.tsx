@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, MessageCircle, Sparkles } from "lucide-react";
 import { useHomeIntro } from "@/components/layout/HomeIntroContext";
 import { logInquiryFromSite, useShowroomStore } from "@/lib/showroomStore";
 import { getGeneralInquiryWhatsAppUrl } from "@/lib/whatsapp";
 
 const VIDEO_SRC = "/videos/hero-intro.mp4";
 /** Light-grey studio backdrop of the video; letterboxing blends into it. */
-const STUDIO_BG = "#E9EAEC";
+const STUDIO_BG = "#91929B";
 /** Playback time (s) at which the navbar and CTAs fade in. */
 const REVEAL_AT_SECONDS = 2.6;
 /** Safety net: never keep the UI hidden longer than this (ms). */
@@ -17,7 +17,6 @@ const REVEAL_FALLBACK_MS = 3000;
 /** Small trust badges under the CTAs: edit the wording here. */
 const HERO_BADGES = [
   { icon: Sparkles, label: "جديد كلياً 2026" },
-  { icon: ShieldCheck, label: "فحص شامل قبل التسليم" },
 ] as const;
 
 export function HeroVideo() {
@@ -106,23 +105,23 @@ export function HeroVideo() {
           style={{ backgroundColor: STUDIO_BG }}
         />
 
-        {/* CTA cluster: below the video on phones, bottom-right (under the
-            logo) on desktop so it never covers the car or the logo. */}
+        {/* CTA cluster: below the video on phones, in a column right under the
+            logo on desktop, clear of the car (which ends ~70% across). */}
         <div
           inert={!revealed}
-          className={`flex flex-col items-center gap-3 px-4 pt-5 pb-8 lg:absolute lg:bottom-[6%] lg:right-[5%] lg:items-start lg:p-0 transition-all duration-700 ease-out ${
+          className={`flex flex-col items-center gap-3 px-4 pt-5 pb-8 lg:absolute lg:top-[56%] lg:right-[3%] lg:w-[min(22rem,26%)] lg:items-stretch lg:p-0 transition-all duration-700 ease-out ${
             revealed
               ? "opacity-100 translate-y-0"
               : "opacity-0 translate-y-2 pointer-events-none"
           }`}
         >
-          <div className="flex w-full flex-col min-[420px]:flex-row min-[420px]:justify-center lg:justify-start items-stretch gap-3">
+          <div className="flex w-full flex-col min-[420px]:flex-row min-[420px]:justify-center lg:flex-col items-stretch gap-3 lg:gap-3.5">
             <a
               href="#new-arrivals"
-              className="inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-lg bg-navy-900 text-white font-bold text-sm sm:text-base hover:bg-navy-800 transition-colors duration-200 shadow-[0_12px_28px_-10px_rgba(11,30,62,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2"
+              className="inline-flex items-center justify-center gap-3 px-7 lg:px-5 xl:px-7 py-3.5 xl:py-4 whitespace-nowrap rounded-lg bg-navy-900 text-white font-bold text-base xl:text-lg hover:bg-navy-800 transition-colors duration-200 shadow-[0_12px_28px_-10px_rgba(11,30,62,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2"
             >
               <span>{homepage.heroCtaText}</span>
-              <ArrowLeft className="w-4 h-4 text-gold-400" aria-hidden="true" />
+              <ArrowLeft className="w-5 h-5 text-gold-400" aria-hidden="true" />
             </a>
 
             <a
@@ -138,9 +137,9 @@ export function HeroVideo() {
                   source: "زر الهيرو الرئيسي",
                 })
               }
-              className="inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-lg bg-white/80 backdrop-blur-md text-navy-900 border border-gold-500/60 hover:bg-white hover:border-gold-500 font-bold text-sm sm:text-base transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+              className="inline-flex items-center justify-center gap-3 px-7 lg:px-5 xl:px-7 py-3.5 xl:py-4 whitespace-nowrap rounded-lg bg-white/80 backdrop-blur-md text-navy-900 border border-gold-500/60 hover:bg-white hover:border-gold-500 font-bold text-base xl:text-lg transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
             >
-              <MessageCircle className="w-4 h-4 text-gold-600" aria-hidden="true" />
+              <MessageCircle className="w-5 h-5 text-gold-600" aria-hidden="true" />
               <span>تواصل عبر واتساب</span>
             </a>
           </div>
