@@ -118,7 +118,11 @@ body {
   --gutter: 16px;
   --content-max: 1100px;
   --inset: max(var(--gutter), calc((100vw - var(--content-max)) / 2));
+  /* Expanded photo frame. Phones: full-bleed strip at the top. */
   --hero-h: clamp(220px, min(58vh, 68vw), 640px);
+  --hero-w: 100%;
+  --hero-top: 0px;
+  --hero-radius: 0px;
   --title-size: clamp(22px, 3.4vw, 38px);
 
   position: fixed;
@@ -140,6 +144,20 @@ body {
 @media (min-width: 640px) {
   .car-expand {
     --gutter: 32px;
+  }
+}
+
+/* Wider screens: a full-bleed strip would crop (zoom into) the 16:10 car
+   photos, so show the whole photo in a centered 16:10 frame instead. */
+@media (min-width: 768px) {
+  .car-expand {
+    --hero-top: 24px;
+    --hero-h: min(
+      70vh - 24px,
+      (min(100vw, var(--content-max)) - 2 * var(--gutter)) * 0.625
+    );
+    --hero-w: calc(var(--hero-h) * 1.6);
+    --hero-radius: 18px;
   }
 }
 
@@ -171,6 +189,9 @@ body {
 }
 
 .car-expand-hero {
+  /* Above .car-expand-details: its transform paints it over the photo, and
+     its top padding would otherwise swallow swipes and arrow clicks. */
+  z-index: 1;
   overflow: hidden;
   background: var(--navy-900, #0b1e3e);
 }
@@ -184,6 +205,7 @@ body {
 }
 
 .car-expand-title {
+  z-index: 1;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -197,6 +219,7 @@ body {
 
 .car-expand-ghost {
   position: absolute;
+  z-index: 2;
   top: 0;
   left: 0;
   pointer-events: none;
@@ -243,7 +266,7 @@ body {
 }
 
 .car-expand-details {
-  padding-top: calc(var(--hero-h) + 20px + var(--title-size) * 1.375 + 6px);
+  padding-top: calc(var(--hero-top) + var(--hero-h) + 20px + var(--title-size) * 1.375 + 6px);
   padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
   width: min(100% - 2 * var(--gutter), var(--content-max));
   margin-inline: auto;

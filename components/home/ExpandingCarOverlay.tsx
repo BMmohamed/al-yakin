@@ -344,6 +344,9 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
   const [placeholderSrc] = useState(
     () => source.image.querySelector("img")?.currentSrc ?? ""
   );
+  const photoChanged = displayImage !== source.imageUrl || activePhotoIdx !== null;
+  const [placeholderRetired, setPlaceholderRetired] = useState(false);
+  if (photoChanged && !placeholderRetired) setPlaceholderRetired(true);
 
   /* ---------- Geometry per phase ---------- */
 
@@ -360,7 +363,13 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
       };
 
   const heroStyle: CSSProperties = expanded
-    ? { top: 0, left: 0, width: "100%", height: "var(--hero-h)", borderRadius: 0 }
+    ? {
+        top: "var(--hero-top)",
+        left: "calc((100% - var(--hero-w)) / 2)",
+        width: "var(--hero-w)",
+        height: "var(--hero-h)",
+        borderRadius: "var(--hero-radius)",
+      }
     : {
         top: geom.img.top,
         left: geom.img.left,
@@ -371,7 +380,7 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
 
   const titleStyle: CSSProperties = expanded
     ? {
-        top: "calc(var(--hero-h) + 20px)",
+        top: "calc(var(--hero-top) + var(--hero-h) + 20px)",
         right: "var(--inset)",
         maxWidth: "calc(100% - 2 * var(--inset))",
         fontSize: "var(--title-size)",
@@ -399,7 +408,9 @@ export function ExpandingCarOverlay({ source, onClosed }: ExpandingCarOverlayPro
       >
         {/* Photo: stays on screen for the whole transition */}
         <div className={`car-expand-hero group`} style={heroStyle}>
-          {placeholderSrc && (
+          {/* Only until the photo first changes: after that it would show
+              through the half-transparent slides while flipping. */}
+          {placeholderSrc && displayImage === source.imageUrl && !placeholderRetired && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={placeholderSrc} alt="" aria-hidden="true" className="car-expand-hero-placeholder" />
           )}
