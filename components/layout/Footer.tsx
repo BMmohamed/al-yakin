@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   Camera,
   Clock,
-  LayoutDashboard,
   MapPin,
   MessageCircle,
   Phone,
@@ -103,15 +102,6 @@ export function Footer() {
                   </Link>
                 </li>
               ))}
-              <li className="pt-1">
-                <Link
-                  href="/admin"
-                  className="text-xs text-gold-400/90 hover:text-gold-400 transition-colors duration-200 inline-flex items-center gap-1.5 font-semibold"
-                >
-                  <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>لوحة إدارة المعرض</span>
-                </Link>
-              </li>
             </ul>
           </div>
 
