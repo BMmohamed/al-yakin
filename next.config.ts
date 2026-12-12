@@ -2,12 +2,14 @@ import type { NextConfig } from "next";
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com",
+  // 'wasm-unsafe-eval': the Meshopt decoder of the 3D car model is WebAssembly.
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://va.vercel-scripts.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co https://vitals.vercel-insights.com https://va.vercel-scripts.com",
+  // blob:: GLTFLoader fetches the model's embedded textures from blob URLs.
+  "connect-src 'self' blob: https://*.supabase.co https://vitals.vercel-insights.com https://va.vercel-scripts.com",
   "frame-src https://maps.google.com https://www.google.com",
   "frame-ancestors 'none'",
   "object-src 'none'",
@@ -57,6 +59,11 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/images/:path*",
+        headers: STATIC_MEDIA_CACHE_HEADERS,
+      },
+      {
+        // Rename the file when the model changes: browsers keep it a year.
+        source: "/models/:path*",
         headers: STATIC_MEDIA_CACHE_HEADERS,
       },
       {

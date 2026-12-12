@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import { HeroCar3D } from "@/components/home/hero3d/HeroCar3D";
+import { useShowroomStore } from "@/lib/showroomStore";
+
+/** Light-grey studio backdrop behind the 3D car. */
+const STUDIO_BG = "#91929B";
+
+/**
+ * The brand mark rises into place once the intro is over: fades in,
+ * grows from 88 %, lifts 12 px and comes into focus.
+ */
+const LOGO_SHOW = {
+  opacity: 1,
+  transform: "translateY(0) scale(1)",
+  filter: "blur(0px) drop-shadow(0 2px 14px rgba(255,255,255,0.28))",
+  transition:
+    "opacity 750ms cubic-bezier(0.16, 1, 0.3, 1), transform 750ms cubic-bezier(0.16, 1, 0.3, 1), filter 750ms cubic-bezier(0.16, 1, 0.3, 1)",
+} as const;
+/** Hidden during the intro; a replay fades it out softly. */
+const LOGO_HIDE = {
+  opacity: 0,
+  transform: "translateY(12px) scale(0.88)",
+  filter: "blur(6px) drop-shadow(0 2px 14px rgba(255,255,255,0))",
+  transition: "opacity 400ms ease-out, transform 400ms ease-out, filter 400ms ease-out",
+} as const;
+
+/** True once the first full page load has been handled (not client navigations). */
+let initialLoadHandled = false;
+
+/** Jump to the top without the html `scroll-smooth` animation. */
+function jumpToTop() {
+  const root = document.documentElement;
+  const previous = root.style.scrollBehavior;
+  root.style.scrollBehavior = "auto";
+  window.scrollTo(0, 0);
+  root.style.scrollBehavior = previous;
+}
+
+export function HeroShowcase() {
+  const { homepage } = useShowroomStore();
+  /** The intro is over (or there is no 3D car): show the logo. */
+  const [introDone, setIntroDone] = useState(false);
+
+  /**
+   * Always open the home page on the intro. iOS Safari reopens a tab, or
+   * reloads it, at the old scroll position or at a `#section` hash left in
+   * the address bar, which drops the visitor straight into the car list.
+   */
+  useEffect(() => {
+    if (initialLoadHandled) return;
+    initialLoadHandled = true;
+
+    const nav = performance.getEntriesByType?.("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    const hasHash = window.location.hash.length > 1;
+    const forceTop =
+      nav?.type === "reload" || (nav?.type === "back_forward" && hasHash);
+
+    // One-shot work for this page load: deliberately no cleanup, so a
+    // StrictMode effect re-run (which the flag above skips) cannot cancel it.
+    if (hasHash) {
+      // A fresh visit to /#section still lands on that section; the hash is
+      // then dropped so a later reload or reopened tab starts at the top.
+      window.setTimeout(() => {
+        if (window.location.hash.length <= 1) return;
+        const url = window.location.pathname + window.location.search;
+        window.history.replaceState(window.history.state, "", url);
+      }, 1500);
+    }
+    if (!forceTop) return;
+
+    // Never yank the page away once the visitor has started scrolling.
+    let userMoved = false;
+    const moveEvents = ["touchstart", "wheel", "keydown"] as const;
+    const onMove = () => {
+      userMoved = true;
+    };
+    moveEvents.forEach((type) =>
+      window.addEventListener(type, onMove, { once: true, passive: true })
+    );
+    const toTop = () => {
+      if (!userMoved) jumpToTop();
+    };
+
+    // Stop the browser restoring the old position for this load only, then
+    // hand restoration back so the back button keeps working elsewhere.
+    const history = window.history;
+    const restoration = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+
+    toTop();
+    // Safari applies its own restoration late (around `load`), so repeat.
+    requestAnimationFrame(toTop);
+    if (document.readyState !== "complete") {
+      window.addEventListener("load", toTop, { once: true });
+    }
+    window.setTimeout(toTop, 300);
+    window.setTimeout(() => {
+      toTop();
+      history.scrollRestoration = restoration;
+      moveEvents.forEach((type) => window.removeEventListener(type, onMove));
+    }, 1200);
+  }, []);
+
+  return (
+    <section
+      aria-label="الواجهة الرئيسية"
+      className="relative"
+      style={{
+        backgroundColor: STUDIO_BG,
+        backgroundImage:
+          "radial-gradient(ellipse 70% 60% at 40% 55%, rgba(255,255,255,0.22), transparent 70%)",
+      }}
+    >
+      <h1 className="sr-only">
+        {homepage.heroTitlePrefix} {homepage.heroTitleHighlight}
+      </h1>
+
+      {/* On desktop the frame is as wide as possible while still fitting under
+          the navbar; on phones it is a full-width 16:9 stage. */}
+      <div className="relative mx-auto w-full lg:w-[min(100%,calc((100svh-5rem)*16/9))]">
+        <div className="relative aspect-video w-full">
+          <HeroCar3D
+            onIntroEnd={() => setIntroDone(true)}
+            onReplay={() => setIntroDone(false)}
+            onUnavailable={() => setIntroDone(true)}
+          />
+
+          {/* Brand mark, top right; never in the way of dragging the car. */}
+          <Image
+            src="/logo.png"
+            alt=""
+            aria-hidden="true"
+            width={772}
+            height={360}
+            sizes="(min-width: 1280px) 172px, (min-width: 1024px) 150px, 86px"
+            className="pointer-events-none absolute top-3 right-3 h-10 w-auto select-none sm:top-4 sm:right-4 sm:h-12 lg:top-6 lg:right-7 lg:h-[4.5rem] xl:h-20"
+            style={introDone ? LOGO_SHOW : LOGO_HIDE}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
