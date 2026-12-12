@@ -11,14 +11,26 @@ import {
 } from "@/components/home/ExpandingCarOverlay";
 import { useShowroomLoadState, useShowroomStore } from "@/lib/showroomStore";
 import { CarsGridSkeleton, CarsLoadError } from "@/components/common/CarsLoadState";
+import type { AdminCar } from "@/types/admin";
 
 const INITIAL_BATCH_SIZE = 6;
 const BATCH_INCREMENT = 6;
 
-export function FeaturedCarsSection() {
-  const { cars, offers } = useShowroomStore();
+interface FeaturedCarsSectionProps {
+  /** Visible cars fetched on the server, shown until the client store loads. */
+  initialCars?: AdminCar[];
+}
+
+export function FeaturedCarsSection({
+  initialCars = [],
+}: FeaturedCarsSectionProps) {
+  const { cars: storeCars, offers } = useShowroomStore();
   const loadState = useShowroomLoadState();
-  const isReady = loadState.status === "ready";
+  const storeReady = loadState.status === "ready";
+  // Server-rendered cars fill the first paint; the live store takes over once loaded.
+  const useInitial = !storeReady && initialCars.length > 0;
+  const cars = useInitial ? initialCars : storeCars;
+  const isReady = storeReady || useInitial;
   const [selectedBrand, setSelectedBrand] = useState<string>("الكل");
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_BATCH_SIZE);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -94,7 +106,7 @@ export function FeaturedCarsSection() {
             <div className="flex items-center gap-3">
               <span className="w-10 h-0.5 bg-gold-500 rounded-full" />
               <span className="text-sm font-bold text-gold-600">
-                أحدث الوصول للمعرض
+                وصل حديثاً للمعرض
               </span>
             </div>
             <h2
@@ -185,9 +197,9 @@ export function FeaturedCarsSection() {
         )}
 
         {/* 3-Column Responsive Grid */}
-        {loadState.status === "loading" ? (
+        {!isReady && loadState.status === "loading" ? (
           <CarsGridSkeleton count={INITIAL_BATCH_SIZE} />
-        ) : loadState.status === "error" ? (
+        ) : !isReady && loadState.status === "error" ? (
           <CarsLoadError message={loadState.errorMessage} />
         ) : visibleCars.length === 0 ? (
           <div className="bg-white rounded-2xl border border-border-subtle p-10 text-center space-y-2">
@@ -203,7 +215,9 @@ export function FeaturedCarsSection() {
             layout={!prefersReducedMotion}
             className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8 items-stretch"
           >
-            <AnimatePresence mode="popLayout">
+            {/* Server-rendered cards must be visible before JS loads (slow networks),
+                so skip their entrance fade; filter changes still animate. */}
+            <AnimatePresence mode="popLayout" initial={initialCars.length === 0}>
               {displayedCars.map((car) => (
                 <motion.div
                   key={car.id}

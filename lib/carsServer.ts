@@ -76,3 +76,36 @@ export const getVisibleCarBySlug = cache(
     return data ? mapRowToAdminCar(data as unknown as CarDbRow) : null;
   }
 );
+
+/**
+ * All visible cars in the same order the client store uses, for the homepage's
+ * server-rendered first paint. Empty on failure (the client store still loads).
+ */
+export async function getVisibleCars(): Promise<AdminCar[]> {
+  if (!serverSupabase) return [];
+  const { data, error } = await serverSupabase
+    .from("al_yaqeen_cars")
+    .select(PUBLIC_CAR_COLUMNS)
+    .eq("is_visible", true)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
+  if (error || !Array.isArray(data)) {
+    console.error("[Supabase] getVisibleCars failed:", error);
+    return [];
+  }
+  return (data as unknown as CarDbRow[]).map(mapRowToAdminCar);
+}
+
+/**
+ * Drops inline `data:` gallery images (legacy base64 uploads, often 50–90 KB
+ * each) from cars sent with the server-rendered HTML, so slow connections get
+ * a light first page. Colour images (the card photo) are kept; the client
+ * store replaces these cars with the full records once it loads.
+ */
+export function withoutInlineGalleryImages(cars: AdminCar[]): AdminCar[] {
+  return cars.map((car) =>
+    car.gallery?.some((g) => g.url?.startsWith("data:"))
+      ? { ...car, gallery: car.gallery.filter((g) => !g.url?.startsWith("data:")) }
+      : car
+  );
+}
