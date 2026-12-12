@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { HeroCar3D } from "@/components/home/hero3d/HeroCar3D";
+import {
+  CAR_MODEL_PHONE_URL,
+  CAR_MODEL_URL,
+  PHONE_MODEL_QUERY,
+  WIDE_MODEL_QUERY,
+} from "@/components/home/hero3d/modelUrls";
 import { useShowroomStore } from "@/lib/showroomStore";
 
 /** Light-grey studio backdrop behind the 3D car. */
@@ -116,14 +122,28 @@ export function HeroShowcase() {
           "radial-gradient(ellipse 70% 60% at 40% 55%, rgba(255,255,255,0.22), transparent 70%)",
       }}
     >
+      {/* Start downloading the car straight from the HTML (React hoists these
+          into <head>), alongside the page's JS rather than after it. The
+          request must match the model loader's: a CORS fetch, same-origin
+          credentials. Each screen size fetches only its own file. */}
+      <link
+        rel="preload"
+        href={CAR_MODEL_PHONE_URL}
+        as="fetch"
+        crossOrigin="anonymous"
+        media={PHONE_MODEL_QUERY}
+      />
+      <link rel="preload" href={CAR_MODEL_URL} as="fetch" crossOrigin="anonymous" media={WIDE_MODEL_QUERY} />
+
       <h1 className="sr-only">
         {homepage.heroTitlePrefix} {homepage.heroTitleHighlight}
       </h1>
 
       {/* On desktop the frame is as wide as possible while still fitting under
-          the navbar; on phones it is a full-width 16:9 stage. */}
+          the navbar; on phones it is a full-width 4:3 stage (about a third of
+          the screen), 16:9 from small tablets up. */}
       <div className="relative mx-auto w-full lg:w-[min(100%,calc((100svh-5rem)*16/9))]">
-        <div className="relative aspect-video w-full">
+        <div className="relative aspect-[4/3] w-full sm:aspect-video">
           <HeroCar3D
             onIntroEnd={() => setIntroDone(true)}
             onReplay={() => setIntroDone(false)}

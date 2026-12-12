@@ -560,7 +560,15 @@ const rad = (degrees: number) => (degrees * Math.PI) / 180;
  * in degrees above the target; the path only dollies out and in, drifting
  * a few degrees around FINAL_AZIMUTH.
  */
-type CameraPose = { az: number; el: number; dist: number; ty: number };
+type CameraPose = {
+  az: number;
+  el: number;
+  dist: number;
+  ty: number;
+  /** Look-at point off the vertical axis (default 0). */
+  tx?: number;
+  tz?: number;
+};
 
 const FINAL_AZIMUTH = 38;
 
@@ -572,22 +580,68 @@ const INTRO_KEYS: ({ t: number } & CameraPose)[] = [
   { t: T_INTRO_END, az: FINAL_AZIMUTH, el: 17, dist: 8.2, ty: 0.72 }, // dolly in, settle
 ];
 
-/** The hero view: where the intro and the door tour both come to rest. */
-export const FINAL_CAMERA: CameraPose = INTRO_KEYS[INTRO_KEYS.length - 1];
+/** The hero view on a wide (16:9) stage. */
+const WIDE_HERO: CameraPose = INTRO_KEYS[INTRO_KEYS.length - 1];
+
+/**
+ * The hero view on a phone's 4:3 stage: closer, and aimed a little off
+ * the axis so the car sits centred, filling ~87 % of the width.
+ */
+const COMPACT_HERO: CameraPose = { ...WIDE_HERO, dist: 7.1, ty: 0.55, tx: -0.15, tz: 0.35 };
+
+/**
+ * Camera framing for the stage's shape (width / height), between 16:9
+ * and 4:3: the hero view where the intro and the door tour come to rest,
+ * and how much wider the tour orbit must be to keep the whole car in a
+ * narrower frame.
+ */
+export type Framing = { hero: CameraPose; tourScale: number };
+
+let lastFraming: { aspect: number; framing: Framing } | null = null;
+
+export function framingFor(aspect: number): Framing {
+  if (lastFraming?.aspect === aspect) return lastFraming.framing;
+  const k = clamp01((16 / 9 - aspect) / (16 / 9 - 4 / 3)); // 0 wide … 1 compact
+  const framing: Framing = {
+    hero: {
+      az: WIDE_HERO.az,
+      el: WIDE_HERO.el,
+      dist: lerp(WIDE_HERO.dist, COMPACT_HERO.dist, k),
+      ty: lerp(WIDE_HERO.ty, COMPACT_HERO.ty, k),
+      tx: lerp(0, COMPACT_HERO.tx!, k),
+      tz: lerp(0, COMPACT_HERO.tz!, k),
+    },
+    tourScale: lerp(1.02, 1.26, k),
+  };
+  lastFraming = { aspect, framing };
+  return framing;
+}
 
 const introPath = createPath(INTRO_KEYS, ["az", "el", "dist", "ty"], false);
 
 /** Camera position and target for a pose. */
 export function poseToVectors(pose: CameraPose, position: Vector3, target: Vector3) {
-  target.set(0, pose.ty, 0);
+  target.set(pose.tx ?? 0, pose.ty, pose.tz ?? 0);
   const az = rad(pose.az);
   const el = rad(pose.el);
   const radius = pose.dist * Math.cos(el);
-  position.set(radius * Math.sin(az), pose.ty + pose.dist * Math.sin(el), radius * Math.cos(az));
+  position.set(
+    target.x + radius * Math.sin(az),
+    pose.ty + pose.dist * Math.sin(el),
+    target.z + radius * Math.cos(az)
+  );
 }
 
-export function sampleCamera(t: number, position: Vector3, target: Vector3) {
-  poseToVectors(introPath.sample(t), position, target);
+/** The intro is keyed for 16:9; its last beat settles onto `framing`'s hero view. */
+export function sampleCamera(t: number, position: Vector3, target: Vector3, framing: Framing) {
+  const pose: CameraPose = introPath.sample(t);
+  const settle = smooth((t - 3.3) / (T_INTRO_END - 3.3));
+  const hero = framing.hero;
+  pose.dist += (hero.dist - WIDE_HERO.dist) * settle;
+  pose.ty += (hero.ty - WIDE_HERO.ty) * settle;
+  pose.tx = (hero.tx ?? 0) * settle;
+  pose.tz = (hero.tz ?? 0) * settle;
+  poseToVectors(pose, position, target);
 }
 
 /* ------------------------------------------------------------------ */
@@ -703,18 +757,24 @@ function sweepProfile(sweep: number, duration: number) {
  * the hero view that is a full 360°, ~6.5 s. Each door opens as the camera
  * comes up to it; the look-at point leans into the cabin at each door.
  */
-export function planDoorTour(rig: CarRig, startPosition: Vector3, startTarget: Vector3): DoorTour {
+export function planDoorTour(
+  rig: CarRig,
+  startPosition: Vector3,
+  startTarget: Vector3,
+  framing: Framing
+): DoorTour {
   const order = tourDoorOrder(rig);
   const [driver, rearLeft, rearRight, passenger] = order;
 
   const heroPosition = new Vector3();
   const heroTarget = new Vector3();
-  poseToVectors(FINAL_CAMERA, heroPosition, heroTarget);
+  poseToVectors(framing.hero, heroPosition, heroTarget);
 
   // End one turn past the hero azimuth; start within half a turn of it.
-  const endAz = FINAL_CAMERA.az + 360;
+  const heroAz = deg(Math.atan2(heroPosition.x, heroPosition.z));
+  const endAz = heroAz + 360;
   let startAz = deg(Math.atan2(startPosition.x, startPosition.z));
-  startAz = FINAL_CAMERA.az + ((((startAz - FINAL_CAMERA.az + 180) % 360) + 360) % 360) - 180;
+  startAz = heroAz + ((((startAz - heroAz + 180) % 360) + 360) % 360) - 180;
   const sweep = endAz - startAz;
   const duration = Math.min(TOUR_MAX_SECONDS, sweep / TOUR_SPEED + (TOUR_EASE_IN + TOUR_EASE_OUT) / 2);
   const sweptAt = sweepProfile(sweep, duration);
@@ -771,7 +831,8 @@ export function planDoorTour(rig: CarRig, startPosition: Vector3, startTarget: V
       const look = lookPath.sample(((((az - 60) % 360) + 360) % 360) + 60);
 
       const angle = rad(az);
-      const radius = lerp(lerp(startRadius, tourRadius(angle), into), heroRadius, out);
+      const orbit = tourRadius(angle) * framing.tourScale;
+      const radius = lerp(lerp(startRadius, orbit, into), heroRadius, out);
       position.set(
         radius * Math.sin(angle),
         lerp(lerp(startPosition.y, TOUR_HEIGHT, into), heroPosition.y, out),

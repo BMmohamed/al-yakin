@@ -6,6 +6,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -30,7 +31,6 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import {
   CLOSE_ALL_SECONDS,
-  FINAL_CAMERA,
   FLASH_SECONDS,
   TOUR_DOOR_SECONDS,
   T_INTRO_END,
@@ -41,6 +41,7 @@ import {
   easeInOutCubic,
   easeOutCubic,
   flashEnvelope,
+  framingFor,
   normalizeCar,
   planDoorTour,
   poseToVectors,
@@ -51,9 +52,7 @@ import {
   type DoorTour,
   type RigPart,
 } from "./carRig";
-
-/** Compressed with gltf-transform: Meshopt geometry, WebP textures. */
-export const CAR_MODEL_URL = "/models/jetour-dashing.glb";
+import { pickCarModelUrl } from "./modelUrls";
 
 /** The model's geometry is Meshopt-compressed: bind three's decoder. */
 const useMeshopt = false; // drei's own decoder is replaced by the one below
@@ -104,7 +103,9 @@ export type CarStageProps = {
 /* ------------------------------------------------------------------ */
 
 function CarModel({ rigRef }: { rigRef: RefObject<CarRig | null> }) {
-  const { scene } = useGLTF(CAR_MODEL_URL, false, useMeshopt, bindMeshopt);
+  // Phones get the lighter textures. Chosen once: the page preloaded it.
+  const [url] = useState(pickCarModelUrl);
+  const { scene } = useGLTF(url, false, useMeshopt, bindMeshopt);
 
   useLayoutEffect(() => {
     normalizeCar(scene);
@@ -305,7 +306,7 @@ function Director({
       },
       resetView: () => {
         if (s.introActive || s.tour) return;
-        poseToVectors(FINAL_CAMERA, _position, _target);
+        poseToVectors(framingFor(view().camera.aspect).hero, _position, _target);
         startTween(_position, _target, 1.1);
       },
       replayIntro: () => {
@@ -336,7 +337,7 @@ function Director({
           callbacks.current.onTourEnd();
           return;
         }
-        const plan = planDoorTour(rig, camera.position, controls.target);
+        const plan = planDoorTour(rig, camera.position, controls.target, framingFor(camera.aspect));
         for (const { part, opensAt } of plan.doors) {
           moveDoor(doorAnimation(s, part), 1, TOUR_DOOR_SECONDS, opensAt);
         }
@@ -374,7 +375,7 @@ function Director({
     if (!s.started) {
       s.started = true;
       if (reducedMotion) {
-        poseToVectors(FINAL_CAMERA, camera.position, controls.target);
+        poseToVectors(framingFor(camera.aspect).hero, camera.position, controls.target);
         camera.lookAt(controls.target);
         s.assembled = true;
         callbacks.current.onReady();
@@ -394,7 +395,7 @@ function Director({
         s.flashTime = 0;
         callbacks.current.onAssembled?.();
       }
-      sampleCamera(s.introTime, camera.position, controls.target);
+      sampleCamera(s.introTime, camera.position, controls.target, framingFor(camera.aspect));
       camera.lookAt(controls.target);
       if (s.introTime >= T_INTRO_END) {
         s.introActive = false;
@@ -589,4 +590,3 @@ export default function CarStage({ active, interactive, onError, ...props }: Car
   );
 }
 
-useGLTF.preload(CAR_MODEL_URL, false, useMeshopt, bindMeshopt);
