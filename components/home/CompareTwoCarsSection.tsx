@@ -12,6 +12,31 @@ import {
 } from "@/lib/whatsapp";
 import { getCarCategoryLabel } from "@/types/car";
 
+type Better = "A" | "B" | null;
+
+/** First number in a spec string, e.g. "254 حصان" → 254. */
+function parseNumber(value: string, pattern = /(\d[\d,]*)/): number | null {
+  const match = value.match(pattern);
+  if (!match) return null;
+  const n = Number(match[1].replace(/,/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Which side wins; null when either value is unknown or they tie. */
+function pickBetter(a: number | null, b: number | null, higherWins = true): Better {
+  if (a === null || b === null || a === b) return null;
+  return a > b === higherWins ? "A" : "B";
+}
+
+function BestBadge() {
+  return (
+    <span className="inline-flex items-center gap-0.5 rounded-full bg-gold-500 px-1.5 py-0.5 text-[9px] font-bold text-white font-sans">
+      <Check className="w-2.5 h-2.5" />
+      الأفضل
+    </span>
+  );
+}
+
 export function CompareTwoCarsSection() {
   const { cars, homepage } = useShowroomStore();
   const visibleCars = cars.filter((c) => c.isVisible);
@@ -72,7 +97,40 @@ export function CompareTwoCarsSection() {
     phone: homepage.whatsappNumber,
   });
 
-  const specRows: { label: string; valueA: string; valueB: string; latin?: boolean }[] =
+  const bothPricesShown = !carA.hidePrice && !carB.hidePrice;
+  const betterPrice: Better = bothPricesShown
+    ? pickBetter(priceA, priceB, false)
+    : null;
+
+  const inquireA = () =>
+    logInquiryFromSite({
+      carName: carA.modelAr,
+      carId: carA.id,
+      colorAndTrim: `${carA.colors[0]?.name ?? ""} — ${trimA?.name ?? ""}`,
+      price: carA.hidePrice ? undefined : priceA,
+      currency: carA.currency,
+      source: "مقارنة سيارتين",
+    });
+
+  const inquireB = () =>
+    logInquiryFromSite({
+      carName: carB.modelAr,
+      carId: carB.id,
+      colorAndTrim: `${carB.colors[0]?.name ?? ""} — ${trimB?.name ?? ""}`,
+      price: carB.hidePrice ? undefined : priceB,
+      currency: carB.currency,
+      source: "مقارنة سيارتين",
+    });
+
+  const yearsPattern = /(\d+)\s*سن/;
+
+  const specRows: {
+    label: string;
+    valueA: string;
+    valueB: string;
+    latin?: boolean;
+    better?: Better;
+  }[] =
     [
       {
         label: "الماركة والتصنيف",
@@ -89,6 +147,10 @@ export function CompareTwoCarsSection() {
         label: "القوة الحصانية",
         valueA: carA.specs.horsepower,
         valueB: carB.specs.horsepower,
+        better: pickBetter(
+          parseNumber(carA.specs.horsepower),
+          parseNumber(carB.specs.horsepower)
+        ),
       },
       {
         label: "ناقل الحركة",
@@ -109,6 +171,10 @@ export function CompareTwoCarsSection() {
         label: "الضمان",
         valueA: carA.warranty.trim() || "بدون ضمان",
         valueB: carB.warranty.trim() || "بدون ضمان",
+        better: pickBetter(
+          carA.warranty.trim() ? parseNumber(carA.warranty, yearsPattern) : 0,
+          carB.warranty.trim() ? parseNumber(carB.warranty, yearsPattern) : 0
+        ),
       },
     ];
 
@@ -233,8 +299,150 @@ export function CompareTwoCarsSection() {
           </div>
         </div>
 
-        {/* Comparison Table */}
-        <div className="overflow-x-auto rounded-2xl border border-border-subtle shadow-[0_14px_40px_-14px_rgba(11,30,62,0.08)]">
+        {/* Comparison — mobile: two columns, spec name above the values */}
+        <div className="md:hidden rounded-2xl border border-border-subtle bg-white shadow-[0_14px_40px_-14px_rgba(11,30,62,0.08)]">
+          {/* top = mobile navbar height (logo row + links row) */}
+          <div className="sticky top-[113px] z-20 rounded-t-2xl bg-navy-900 text-white border-b border-gold-500/30">
+            <div className="grid grid-cols-2 divide-x divide-x-reverse divide-white/10">
+              {[
+                { car: carA, trim: trimA, price: priceA, whatsapp: whatsappA, side: "A" as const },
+                { car: carB, trim: trimB, price: priceB, whatsapp: whatsappB, side: "B" as const },
+              ].map((slot) => (
+                <div key={slot.side} className="p-3 space-y-2 min-w-0">
+                  <div className="relative h-16 w-full rounded-lg overflow-hidden bg-navy-800 border border-gold-500/30">
+                    <Image
+                      src={slot.car.colors[0]?.image ?? "/images/cars/jetour-t2.jpg"}
+                      alt={slot.car.modelAr}
+                      fill
+                      sizes="50vw"
+                      unoptimized={/^(data:|https?:)/i.test(
+                        slot.car.colors[0]?.image ?? ""
+                      )}
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <Link
+                      href={`/cars/${slot.car.slug}`}
+                      className="block truncate text-sm font-extrabold text-white hover:text-gold-400 transition-colors"
+                    >
+                      {slot.car.modelAr}
+                    </Link>
+                    <span className="block truncate text-[10px] text-white/70">
+                      فئة {slot.trim?.name}
+                    </span>
+                  </div>
+                  {slot.car.hidePrice ? (
+                    <a
+                      href={slot.whatsapp}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={slot.side === "A" ? inquireA : inquireB}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-gold-500/20 border border-gold-500/45 text-gold-400 text-[10px] font-bold"
+                    >
+                      <MessageCircle className="w-3 h-3 shrink-0" />
+                      <span>اطلب السعر</span>
+                    </a>
+                  ) : (
+                    <div>
+                      <span className="font-latin text-base font-extrabold text-gold-400 tabular-nums">
+                        {slot.price.toLocaleString("en-US")}{" "}
+                        <span className="font-sans text-[10px] font-bold text-white">
+                          {slot.car.currency}
+                        </span>
+                      </span>
+                      {betterPrice === slot.side && (
+                        <span className="block text-[10px] font-bold text-gold-400">
+                          ✓ الأقل سعراً
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            {bothPricesShown && priceDiff > 0 && (
+              <div className="px-3 py-1.5 text-center text-[11px] font-semibold text-white/85 bg-navy-800 border-t border-gold-500/20">
+                فرق السعر:{" "}
+                <span className="font-latin text-gold-400 tabular-nums">
+                  {priceDiff.toLocaleString("en-US")}
+                </span>{" "}
+                $
+              </div>
+            )}
+          </div>
+
+          <div className="divide-y divide-border-subtle">
+            {specRows.map((row) => (
+              <div key={row.label} className="px-3 py-2.5">
+                <p className="text-center text-[11px] font-bold text-[#44474E] mb-1.5">
+                  {row.label}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["A", "B"] as const).map((side) => (
+                    <div
+                      key={side}
+                      className={`rounded-lg px-2 py-1.5 text-center text-xs font-semibold leading-snug break-words ${
+                        row.latin ? "font-latin" : ""
+                      } ${
+                        row.better === side
+                          ? "bg-gold-100/70 text-gold-600 ring-1 ring-gold-500/40"
+                          : "text-navy-900"
+                      }`}
+                    >
+                      {side === "A" ? row.valueA : row.valueB}
+                      {row.better === side && (
+                        <span className="block mt-0.5">
+                          <BestBadge />
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+
+            <div className="px-3 py-2.5">
+              <p className="text-center text-[11px] font-bold text-[#44474E] mb-1.5">
+                أبرز تجهيزات الفئة
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {[trimA, trimB].map((trim, idx) => (
+                  <ul key={idx} className="space-y-1.5 text-[11px] text-navy-900">
+                    {(trim?.features ?? []).slice(0, 4).map((feat) => (
+                      <li key={feat} className="flex items-start gap-1.5">
+                        <Check className="w-3 h-3 text-gold-600 shrink-0 mt-0.5" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-3 grid grid-cols-2 gap-2 bg-surface rounded-b-2xl">
+              {[
+                { car: carA, href: whatsappA, onClick: inquireA },
+                { car: carB, href: whatsappB, onClick: inquireB },
+              ].map((cta, idx) => (
+                <a
+                  key={idx}
+                  href={cta.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={cta.onClick}
+                  className="inline-flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl bg-navy-900 text-white border border-gold-500/60 text-[11px] font-bold min-w-0"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-gold-400 shrink-0" />
+                  <span className="text-center leading-tight">استفسر عن {cta.car.modelAr}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Comparison Table — tablet and desktop */}
+        <div className="hidden md:block overflow-x-auto rounded-2xl border border-border-subtle shadow-[0_14px_40px_-14px_rgba(11,30,62,0.08)]">
           <table className="w-full min-w-[680px] text-right border-collapse bg-white">
             <thead>
               <tr className="bg-navy-900 text-white border-b border-gold-500/30">
@@ -309,6 +517,11 @@ export function CompareTwoCarsSection() {
                               </span>
                             </span>
                           )}
+                          {betterPrice === (i === 0 ? "A" : "B") && (
+                            <span className="block mt-1 text-[10px] font-bold text-gold-400">
+                              ✓ الأقل سعراً
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -324,20 +537,23 @@ export function CompareTwoCarsSection() {
                   className={idx % 2 === 0 ? "bg-white" : "bg-surface/65"}
                 >
                   <td className="p-4 font-bold text-navy-900">{row.label}</td>
-                  <td
-                    className={`p-4 text-[#2C313A] font-semibold ${
-                      row.latin ? "font-latin" : ""
-                    }`}
-                  >
-                    {row.valueA}
-                  </td>
-                  <td
-                    className={`p-4 text-[#2C313A] font-semibold ${
-                      row.latin ? "font-latin" : ""
-                    }`}
-                  >
-                    {row.valueB}
-                  </td>
+                  {(["A", "B"] as const).map((side) => (
+                    <td
+                      key={side}
+                      className={`p-4 font-semibold ${
+                        row.latin ? "font-latin" : ""
+                      } ${
+                        row.better === side
+                          ? "bg-gold-100/70 text-gold-600"
+                          : "text-[#2C313A]"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {side === "A" ? row.valueA : row.valueB}
+                        {row.better === side && <BestBadge />}
+                      </span>
+                    </td>
+                  ))}
                 </tr>
               ))}
 
@@ -368,16 +584,7 @@ export function CompareTwoCarsSection() {
                     href={whatsappA}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() =>
-                      logInquiryFromSite({
-                        carName: carA.modelAr,
-                        carId: carA.id,
-                        colorAndTrim: `${carA.colors[0]?.name ?? ""} — ${trimA?.name ?? ""}`,
-                        price: carA.hidePrice ? undefined : priceA,
-                        currency: carA.currency,
-                        source: "مقارنة سيارتين",
-                      })
-                    }
+                    onClick={inquireA}
                     className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 text-white border border-gold-500/60 hover:bg-navy-800 text-xs font-bold transition-colors"
                   >
                     <MessageCircle className="w-4 h-4 text-gold-400" />
@@ -393,16 +600,7 @@ export function CompareTwoCarsSection() {
                     href={whatsappB}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() =>
-                      logInquiryFromSite({
-                        carName: carB.modelAr,
-                        carId: carB.id,
-                        colorAndTrim: `${carB.colors[0]?.name ?? ""} — ${trimB?.name ?? ""}`,
-                        price: carB.hidePrice ? undefined : priceB,
-                        currency: carB.currency,
-                        source: "مقارنة سيارتين",
-                      })
-                    }
+                    onClick={inquireB}
                     className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 text-white border border-gold-500/60 hover:bg-navy-800 text-xs font-bold transition-colors"
                   >
                     <MessageCircle className="w-4 h-4 text-gold-400" />
