@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import { Minus, Plus, RotateCcw, ScanEye } from "lucide-react";
 import type { HeroCarApi } from "./CarStage";
 
@@ -11,6 +11,33 @@ import type { HeroCarApi } from "./CarStage";
  * in its own chunk, so the rest of the page does not wait for it.
  */
 const CarStage = dynamic(() => import("./CarStage"), { ssr: false, loading: () => null });
+
+/**
+ * Stills of the intro's first frame, rendered from the model at the stage's
+ * two shapes (3:4 on phones, 16:9 from 640 px). The car shows at once and the
+ * 3D stage takes over from the identical frame, so the model's download
+ * never reads as a wait. Re-render them if the model or the intro's opening
+ * camera changes.
+ */
+const POSTER_ALT = "جيتور داشينغ";
+const {
+  props: { srcSet: widePosterSrcSet },
+} = getImageProps({
+  src: "/images/hero-car-poster-wide.webp",
+  alt: POSTER_ALT,
+  width: 2560,
+  height: 1440,
+  sizes: "100vw",
+});
+const { props: phonePoster } = getImageProps({
+  src: "/images/hero-car-poster-portrait.webp",
+  alt: POSTER_ALT,
+  width: 1125,
+  height: 1500,
+  sizes: "100vw",
+  loading: "eager",
+  fetchPriority: "high",
+});
 
 /** How long the drag / zoom hint stays after the intro. */
 const HINT_MS = 5000;
@@ -158,24 +185,26 @@ export function HeroCar3D({ onIntroEnd, onReplay, onUnavailable, className = "" 
 
   return (
     <div ref={hostRef} className={`relative h-full w-full overflow-hidden ${className}`}>
-      {/* Soft loader until the model is ready. */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 grid place-items-center transition-opacity duration-700 ${
-          ready || canRender === false ? "opacity-0" : "opacity-100"
-        }`}
-      >
-        <div className="flex flex-col items-center gap-3 text-navy-900/70">
-          <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/40 border-t-gold-500" />
-          <span className="text-xs font-semibold tracking-wide">جارِ تجهيز السيارة…</span>
-        </div>
-      </div>
+      {/* The car at once, as a still; swapped for the 3D stage in the same paint. */}
+      {canRender !== false && !ready && (
+        <>
+          <picture>
+            <source media="(min-width: 640px)" srcSet={widePosterSrcSet} sizes="100vw" />
+            <img {...phonePoster} alt={POSTER_ALT} className="absolute inset-0 h-full w-full object-cover" />
+          </picture>
+          {/* A quiet sign that the car is still on its way. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-gold-500 lg:bottom-5 lg:left-5"
+          />
+        </>
+      )}
 
       {canRender && (
         <div
-          className={`absolute inset-0 transition-opacity duration-1000 ease-out ${
-            ready ? "opacity-100" : "opacity-0"
-          } ${interactive ? "" : "pointer-events-none"}`}
+          className={`absolute inset-0 ${ready ? "opacity-100" : "opacity-0"} ${
+            interactive ? "" : "pointer-events-none"
+          }`}
         >
           {/* Locked during the intro and the door tour: no drag, pinch or zoom,
               and taps and wheel scrolls pass straight through to the page. */}
@@ -184,6 +213,7 @@ export function HeroCar3D({ onIntroEnd, onReplay, onUnavailable, className = "" 
             active={active}
             interactive={interactive}
             reducedMotion={reducedMotion}
+            revealed={ready}
             onReady={() => setReady(true)}
             onIntroEnd={() => {
               setIntroDone(true);

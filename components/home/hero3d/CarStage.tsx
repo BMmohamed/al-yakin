@@ -60,6 +60,35 @@ const bindMeshopt = (loader: { setMeshoptDecoder: (decoder: unknown) => unknown 
   loader.setMeshoptDecoder(MeshoptDecoder);
 };
 
+/** Vertical field of view (degrees) on 4:3 and wider stages. */
+const BASE_FOV = 30;
+/** The framing is fitted down to 4:3; narrower stages keep its width. */
+const NARROWEST_FITTED_ASPECT = 4 / 3;
+
+/**
+ * Taller than 4:3 (the 3:4 phone stage): widen the vertical field so the
+ * horizontal one stays as at 4:3. Same camera, same car width on screen,
+ * just more room above and below it.
+ */
+function fovFor(aspect: number) {
+  if (aspect >= NARROWEST_FITTED_ASPECT) return BASE_FOV;
+  const halfWidth = Math.tan(((BASE_FOV / 2) * Math.PI) / 180) * NARROWEST_FITTED_ASPECT;
+  return (2 * Math.atan(halfWidth / aspect) * 180) / Math.PI;
+}
+
+function setFov(camera: PerspectiveCamera, fov: number) {
+  if (camera.fov === fov) return;
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+}
+
+function FitFieldOfView() {
+  const camera = useThree((state) => state.camera) as PerspectiveCamera;
+  const aspect = useThree((state) => state.size.width / state.size.height);
+  useLayoutEffect(() => setFov(camera, fovFor(aspect)), [camera, aspect]);
+  return null;
+}
+
 const MIN_DISTANCE = 3.8;
 const MAX_DISTANCE = 12;
 
@@ -88,6 +117,11 @@ export type CarStageProps = {
   /** Orbit / zoom allowed: false for the whole intro. */
   interactive: boolean;
   reducedMotion: boolean;
+  /**
+   * The stage is on screen (it replaced the still of the intro's first
+   * frame). The intro holds on that frame until then.
+   */
+  revealed: boolean;
   onReady: () => void;
   /** The last part (the roof) is home, ~3.24 s. */
   onAssembled?: () => void;
@@ -210,6 +244,8 @@ type StageState = {
   tour: { plan: DoorTour; elapsed: number } | null;
   /** Replay asked while the doors were open: start once they are shut. */
   replayAfterDoors: boolean;
+  /** The intro clock runs from the frame after the stage is first shown. */
+  clockRunning: boolean;
 };
 
 const _position = new Vector3();
@@ -233,6 +269,7 @@ function Director({
   cabinLightRef,
   apiRef,
   reducedMotion,
+  revealed,
   onReady,
   onAssembled,
   onIntroEnd,
@@ -252,12 +289,15 @@ function Director({
     doors: new Map(),
     tour: null,
     replayAfterDoors: false,
+    clockRunning: false,
   });
 
   // Latest callbacks, without restarting effects when they change.
   const callbacks = useRef({ onReady, onAssembled, onIntroEnd, onInteract, onTourEnd });
+  const revealedRef = useRef(revealed);
   useEffect(() => {
     callbacks.current = { onReady, onAssembled, onIntroEnd, onInteract, onTourEnd };
+    revealedRef.current = revealed;
   });
 
   useEffect(() => {
@@ -388,7 +428,10 @@ function Director({
     }
 
     if (s.introActive) {
-      s.introTime += dt;
+      // Hold the first frame (it matches the still) until the stage is
+      // shown; the clock starts on the frame after, so nothing jumps.
+      if (s.clockRunning) s.introTime += dt;
+      else if (revealedRef.current) s.clockRunning = true;
       applyIntro(rig, s.introTime);
       if (!s.assembled && s.introTime >= rig.assembledAt) {
         s.assembled = true;
@@ -560,9 +603,10 @@ export default function CarStage({ active, interactive, onError, ...props }: Car
     <Canvas
       dpr={[1, 1.75]}
       frameloop={active ? "always" : "never"}
-      camera={{ fov: 30, near: 0.1, far: 80, position: [0, 2, 8] }}
+      camera={{ fov: BASE_FOV, near: 0.1, far: 80, position: [0, 2, 8] }}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
     >
+      <FitFieldOfView />
       <StudioLights />
       <StageErrorBoundary onError={onError}>
         <Suspense fallback={null}>

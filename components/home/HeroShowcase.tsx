@@ -140,25 +140,26 @@ export function HeroShowcase() {
       </h1>
 
       {/* On desktop the frame is as wide as possible while still fitting under
-          the navbar; on phones it is a full-width 4:3 stage (about a third of
-          the screen), 16:9 from small tablets up. */}
+          the navbar; on phones it is a full-width portrait 3:4 stage, 16:9 from
+          small tablets up. */}
       <div className="relative mx-auto w-full lg:w-[min(100%,calc((100svh-5rem)*16/9))]">
-        <div className="relative aspect-[4/3] w-full sm:aspect-video">
+        <div className="relative aspect-[3/4] w-full sm:aspect-video">
           <HeroCar3D
             onIntroEnd={() => setIntroDone(true)}
             onReplay={() => setIntroDone(false)}
             onUnavailable={() => setIntroDone(true)}
           />
 
-          {/* Brand mark, top right; never in the way of dragging the car. */}
+          {/* Brand mark: bottom right, level with the toolbar, below lg; top
+              right on desktop. Never in the way of dragging the car. */}
           <Image
             src="/logo.png"
             alt=""
             aria-hidden="true"
             width={772}
             height={360}
-            sizes="(min-width: 1280px) 172px, (min-width: 1024px) 150px, 86px"
-            className="pointer-events-none absolute top-3 right-3 h-10 w-auto select-none sm:top-4 sm:right-4 sm:h-12 lg:top-6 lg:right-7 lg:h-[4.5rem] xl:h-20"
+            sizes="(min-width: 1280px) 172px, (min-width: 1024px) 155px, (min-width: 640px) 137px, 120px"
+            className="pointer-events-none absolute right-3 bottom-2 h-14 w-auto select-none sm:right-4 sm:bottom-3 sm:h-16 lg:top-6 lg:right-7 lg:bottom-auto lg:h-[4.5rem] xl:h-20"
             style={introDone ? LOGO_SHOW : LOGO_HIDE}
           />
         </div>
