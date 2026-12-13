@@ -584,10 +584,11 @@ const INTRO_KEYS: ({ t: number } & CameraPose)[] = [
 const WIDE_HERO: CameraPose = INTRO_KEYS[INTRO_KEYS.length - 1];
 
 /**
- * The hero view on a phone's 4:3 stage: closer, and aimed a little off
- * the axis so the car sits centred, filling ~87 % of the width.
+ * The hero view on a phone's portrait stage (framed as 4:3 across): close,
+ * the car filling ~90 % of the width, and aimed a little off the axis so
+ * it sits centred. The visitor can zoom out from here.
  */
-const COMPACT_HERO: CameraPose = { ...WIDE_HERO, dist: 7.1, ty: 0.55, tx: -0.15, tz: 0.35 };
+const COMPACT_HERO: CameraPose = { ...WIDE_HERO, dist: 5.68, ty: 0.55, tx: -0.15, tz: 0.35 };
 
 /**
  * Camera framing for the stage's shape (width / height), between 16:9

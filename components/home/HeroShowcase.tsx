@@ -11,8 +11,19 @@ import {
 } from "@/components/home/hero3d/modelUrls";
 import { useShowroomStore } from "@/lib/showroomStore";
 
-/** Light-grey studio backdrop behind the 3D car. */
-const STUDIO_BG = "#91929B";
+/**
+ * White photo studio behind the 3D car: a bright wall that curves softly
+ * into a light-grey floor (the stage is the section's whole height, so the
+ * seam sits behind the car on every screen), lit from the centre.
+ */
+const STUDIO_BACKDROP = {
+  backgroundColor: "#f4f5f7",
+  backgroundImage: [
+    "radial-gradient(ellipse 55% 40% at 50% 30%, rgba(255,255,255,0.95), transparent 72%)",
+    "radial-gradient(ellipse 90% 70% at 50% 55%, transparent 60%, rgba(11,30,62,0.06))",
+    "linear-gradient(180deg, #eef0f3 0%, #fafbfc 30%, #ffffff 46%, #f1f2f5 60%, #e4e7ec 100%)",
+  ].join(", "),
+} as const;
 
 /**
  * The brand mark rises into place once the intro is over: fades in,
@@ -31,6 +42,16 @@ const LOGO_HIDE = {
   transform: "translateY(12px) scale(0.88)",
   filter: "blur(6px) drop-shadow(0 2px 14px rgba(255,255,255,0))",
   transition: "opacity 400ms ease-out, transform 400ms ease-out, filter 400ms ease-out",
+} as const;
+
+/** The wall sign: the same entrance, with a soft shadow on the wall. */
+const WALL_SIGN_SHOW = {
+  ...LOGO_SHOW,
+  filter: "blur(0px) drop-shadow(0 8px 12px rgba(11,30,62,0.14))",
+} as const;
+const WALL_SIGN_HIDE = {
+  ...LOGO_HIDE,
+  filter: "blur(6px) drop-shadow(0 8px 12px rgba(11,30,62,0))",
 } as const;
 
 /** True once the first full page load has been handled (not client navigations). */
@@ -116,11 +137,7 @@ export function HeroShowcase() {
     <section
       aria-label="الواجهة الرئيسية"
       className="relative"
-      style={{
-        backgroundColor: STUDIO_BG,
-        backgroundImage:
-          "radial-gradient(ellipse 70% 60% at 40% 55%, rgba(255,255,255,0.22), transparent 70%)",
-      }}
+      style={STUDIO_BACKDROP}
     >
       {/* Start downloading the car straight from the HTML (React hoists these
           into <head>), alongside the page's JS rather than after it. The
@@ -144,6 +161,21 @@ export function HeroShowcase() {
           small tablets up. */}
       <div className="relative mx-auto w-full lg:w-[min(100%,calc((100svh-5rem)*16/9))]">
         <div className="relative aspect-[3/4] w-full sm:aspect-video">
+          {/* The showroom's sign, mounted on the studio wall behind the car. Out
+              of the way while the parts fly about; it rises in once the car
+              is assembled and the intro is over, and leaves on a replay. */}
+          <Image
+            src="/logo.png"
+            alt=""
+            aria-hidden="true"
+            width={772}
+            height={360}
+            preload
+            sizes="(min-width: 1024px) 18vw, (min-width: 640px) 24vw, 46vw"
+            className="pointer-events-none absolute top-[7%] left-1/2 w-[46%] -translate-x-1/2 select-none sm:top-[5%] sm:w-[24%] lg:top-[4%] lg:w-[18%]"
+            style={introDone ? WALL_SIGN_SHOW : WALL_SIGN_HIDE}
+          />
+
           <HeroCar3D
             onIntroEnd={() => setIntroDone(true)}
             onReplay={() => setIntroDone(false)}

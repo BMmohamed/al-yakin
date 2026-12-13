@@ -195,7 +195,7 @@ export function HeroCar3D({ onIntroEnd, onReplay, onUnavailable, className = "" 
           {/* A quiet sign that the car is still on its way. */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-gold-500 lg:bottom-5 lg:left-5"
+            className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 animate-spin rounded-full border-2 border-navy-900/15 border-t-gold-500 lg:bottom-5 lg:left-5"
           />
         </>
       )}
@@ -249,7 +249,7 @@ export function HeroCar3D({ onIntroEnd, onReplay, onUnavailable, className = "" 
             aria-label="التحكم بعرض السيارة"
             aria-hidden={!introDone}
             inert={!introDone}
-            className={`absolute bottom-2 left-2 flex items-center gap-0.5 rounded-full border border-white/70 bg-white/65 p-0.5 shadow-[0_8px_24px_-12px_rgba(11,30,62,0.45)] backdrop-blur-md transition-all duration-500 ease-out lg:bottom-auto lg:top-5 lg:left-5 lg:p-1 ${
+            className={`absolute bottom-2 left-2 flex items-center gap-0.5 rounded-full border border-navy-900/10 bg-white/80 p-0.5 shadow-[0_8px_24px_-12px_rgba(11,30,62,0.45)] backdrop-blur-md transition-all duration-500 ease-out lg:bottom-auto lg:top-5 lg:left-5 lg:p-1 ${
               introDone ? "opacity-100 translate-y-0" : "pointer-events-none opacity-0 translate-y-1"
             }`}
           >
