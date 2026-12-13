@@ -1,12 +1,12 @@
 import { BrandStrip } from "@/components/home/BrandStrip";
 import { FeaturedCarsSection } from "@/components/home/FeaturedCarsSection";
-import { HeroVideo } from "@/components/home/HeroVideo";
+import { HeroShowcase } from "@/components/home/HeroShowcase";
 import { HomeLowerSections } from "@/components/home/HomeLowerSections";
 
 export default function HomePage() {
   return (
     <>
-      <HeroVideo />
+      <HeroShowcase />
       <BrandStrip />
       <FeaturedCarsSection />
       <HomeLowerSections />
