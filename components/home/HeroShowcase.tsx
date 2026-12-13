@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { HeroCar3D } from "@/components/home/hero3d/HeroCar3D";
 import {
   CAR_MODEL_PHONE_URL,
@@ -26,33 +28,26 @@ const STUDIO_BACKDROP = {
 } as const;
 
 /**
- * The brand mark rises into place once the intro is over: fades in,
- * grows from 88 %, lifts 12 px and comes into focus.
+ * The wall sign and the car's button rise in once the intro is over: fade
+ * in, grow from 88 % and lift 12 px. Opacity and transform only: iOS Safari
+ * showed the wall sign, then filtered (blur / drop-shadow) and transformed,
+ * as a blank white box, so no CSS filter here.
  */
-const LOGO_SHOW = {
+const ENTER_SHOW = {
   opacity: 1,
   transform: "translateY(0) scale(1)",
-  filter: "blur(0px) drop-shadow(0 2px 14px rgba(255,255,255,0.28))",
   transition:
-    "opacity 750ms cubic-bezier(0.16, 1, 0.3, 1), transform 750ms cubic-bezier(0.16, 1, 0.3, 1), filter 750ms cubic-bezier(0.16, 1, 0.3, 1)",
+    "opacity 750ms cubic-bezier(0.16, 1, 0.3, 1), transform 750ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms",
 } as const;
-/** Hidden during the intro; a replay fades it out softly. */
-const LOGO_HIDE = {
+/** Hidden during the intro; a replay fades them out softly. */
+const ENTER_HIDE = {
   opacity: 0,
   transform: "translateY(12px) scale(0.88)",
-  filter: "blur(6px) drop-shadow(0 2px 14px rgba(255,255,255,0))",
-  transition: "opacity 400ms ease-out, transform 400ms ease-out, filter 400ms ease-out",
+  transition: "opacity 400ms ease-out, transform 400ms ease-out",
 } as const;
 
-/** The wall sign: the same entrance, with a soft shadow on the wall. */
-const WALL_SIGN_SHOW = {
-  ...LOGO_SHOW,
-  filter: "blur(0px) drop-shadow(0 8px 12px rgba(11,30,62,0.14))",
-} as const;
-const WALL_SIGN_HIDE = {
-  ...LOGO_HIDE,
-  filter: "blur(6px) drop-shadow(0 8px 12px rgba(11,30,62,0))",
-} as const;
+/** The car on the stage: its page in the catalogue. */
+const HERO_CAR_HREF = "/cars/jetour-dasahing-2026-1796725210679";
 
 /** True once the first full page load has been handled (not client navigations). */
 let initialLoadHandled = false;
@@ -164,17 +159,21 @@ export function HeroShowcase() {
           {/* The showroom's sign, mounted on the studio wall behind the car. Out
               of the way while the parts fly about; it rises in once the car
               is assembled and the intro is over, and leaves on a replay. */}
-          <Image
-            src="/logo.png"
-            alt=""
+          <div
             aria-hidden="true"
-            width={772}
-            height={360}
-            preload
-            sizes="(min-width: 1024px) 18vw, (min-width: 640px) 24vw, 46vw"
-            className="pointer-events-none absolute top-[7%] left-1/2 w-[46%] -translate-x-1/2 select-none sm:top-[5%] sm:w-[24%] lg:top-[4%] lg:w-[18%]"
-            style={introDone ? WALL_SIGN_SHOW : WALL_SIGN_HIDE}
-          />
+            className="pointer-events-none absolute inset-x-0 top-[7%] flex justify-center sm:top-[5%] lg:top-[4%]"
+          >
+            <Image
+              src="/logo.png"
+              alt=""
+              width={772}
+              height={360}
+              preload
+              sizes="(min-width: 1024px) 18vw, (min-width: 640px) 24vw, 46vw"
+              className="h-auto w-[46%] select-none sm:w-[24%] lg:w-[18%]"
+              style={introDone ? ENTER_SHOW : ENTER_HIDE}
+            />
+          </div>
 
           <HeroCar3D
             onIntroEnd={() => setIntroDone(true)}
@@ -182,18 +181,25 @@ export function HeroShowcase() {
             onUnavailable={() => setIntroDone(true)}
           />
 
-          {/* Brand mark: bottom right, level with the toolbar, below lg; top
-              right on desktop. Never in the way of dragging the car. */}
-          <Image
-            src="/logo.png"
-            alt=""
-            aria-hidden="true"
-            width={772}
-            height={360}
-            sizes="(min-width: 1280px) 172px, (min-width: 1024px) 155px, (min-width: 640px) 137px, 120px"
-            className="pointer-events-none absolute right-3 bottom-2 h-14 w-auto select-none sm:right-4 sm:bottom-3 sm:h-16 lg:top-6 lg:right-7 lg:bottom-auto lg:h-[4.5rem] xl:h-20"
-            style={introDone ? LOGO_SHOW : LOGO_HIDE}
-          />
+          {/* To the car's page, once the intro has handed the car over: above
+              the toolbar on phones, beside it on tablets, bottom centre on
+              desktop. */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-14 flex justify-center sm:bottom-3 lg:bottom-6">
+            <Link
+              href={HERO_CAR_HREF}
+              aria-hidden={!introDone}
+              inert={!introDone}
+              tabIndex={introDone ? undefined : -1}
+              style={introDone ? ENTER_SHOW : ENTER_HIDE}
+              className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-gold-500 px-5 py-2.5 text-sm font-bold text-navy-900 shadow-[0_12px_28px_-8px_rgba(184,155,103,0.65)] hover:bg-gold-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-900 focus-visible:ring-offset-2 lg:px-7 lg:py-3.5 lg:text-base ${
+                introDone ? "pointer-events-auto" : "pointer-events-none"
+              }`}
+            >
+              <span>اكتشف جيتور داشينغ</span>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+
         </div>
       </div>
     </section>
