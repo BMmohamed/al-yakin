@@ -241,6 +241,27 @@ export function Footer() {
             © <span className="font-latin tabular-nums">2026</span> اليقين
             لتجارة السيارات — جميع الحقوق محفوظة
           </p>
+          <div className="flex flex-col items-center gap-1.5 text-center">
+            <p>
+              تم تطوير هذا الموقع من طرف{" "}
+              <span className="font-semibold text-gold-400">اللقطة الذهبية</span>
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              {[
+                { tel: "+963986408149", label: "+963 986 408 149" },
+                { tel: "+905349888467", label: "+90 534 988 84 67" },
+              ].map(({ tel, label }) => (
+                <a
+                  key={tel}
+                  href={`tel:${tel}`}
+                  dir="ltr"
+                  className="font-latin tabular-nums text-white/75 hover:text-gold-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 rounded"
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
+          </div>
           <p className="font-latin tracking-widest uppercase text-gold-400/85">
             AL-YAQEEN CAR TRADING
           </p>
