@@ -167,15 +167,24 @@ export function CompareTwoCarsSection() {
         valueA: carA.specs.driveType,
         valueB: carB.specs.driveType,
       },
-      {
-        label: "الضمان",
-        valueA: carA.warranty.trim() || "بدون ضمان",
-        valueB: carB.warranty.trim() || "بدون ضمان",
-        better: pickBetter(
-          carA.warranty.trim() ? parseNumber(carA.warranty, yearsPattern) : 0,
-          carB.warranty.trim() ? parseNumber(carB.warranty, yearsPattern) : 0
-        ),
-      },
+      // Hide the warranty row when neither car has a warranty.
+      ...(carA.warranty.trim() || carB.warranty.trim()
+        ? [
+            {
+              label: "الضمان",
+              valueA: carA.warranty.trim() || "بدون ضمان",
+              valueB: carB.warranty.trim() || "بدون ضمان",
+              better: pickBetter(
+                carA.warranty.trim()
+                  ? parseNumber(carA.warranty, yearsPattern)
+                  : 0,
+                carB.warranty.trim()
+                  ? parseNumber(carB.warranty, yearsPattern)
+                  : 0
+              ),
+            },
+          ]
+        : []),
     ];
 
   return (
