@@ -21,6 +21,12 @@ import {
 import { CarsLoadError } from "@/components/common/CarsLoadState";
 import { DB_ERROR_EVENT } from "@/lib/supabaseShowroom";
 import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
+import {
+  clearLoginFailures,
+  formatLockMessage,
+  loginLockRemainingMs,
+  recordLoginFailure,
+} from "@/lib/loginRateLimit";
 
 const VIEW_TITLES: Record<AdminTabKey, string> = {
   cars: "إدارة السيارات والمخزون",
@@ -56,6 +62,46 @@ export default function AdminDashboardPage() {
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginSubmitting, setLoginSubmitting] = useState(false);
+
+  // Shared by the login form and the lock screen.
+  const [lockRemainingMs, setLockRemainingMs] = useState(() =>
+    typeof window === "undefined" ? 0 : loginLockRemainingMs()
+  );
+  const isThrottled = lockRemainingMs > 0;
+
+  useEffect(() => {
+    if (!isThrottled) return;
+    const timer = window.setInterval(
+      () => setLockRemainingMs(loginLockRemainingMs()),
+      1000
+    );
+    return () => window.clearInterval(timer);
+  }, [isThrottled]);
+
+  /** Signs in unless too many recent failures; updates the countdown. */
+  const attemptSignIn = async (email: string, password: string) => {
+    if (!supabase) return "failed";
+    // Re-read storage: another tab may have used up the attempts.
+    const waitMs = loginLockRemainingMs();
+    if (waitMs > 0) {
+      setLockRemainingMs(waitMs);
+      return "throttled";
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (!error) {
+      clearLoginFailures();
+      return "ok";
+    }
+
+    recordLoginFailure();
+    setLockRemainingMs(loginLockRemainingMs());
+    return "failed";
+  };
 
   useEffect(() => {
     if (!supabase) return;
@@ -96,15 +142,14 @@ export default function AdminDashboardPage() {
     setLoginSubmitting(true);
     setLoginError(null);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: loginEmail.trim(),
-      password: loginPassword,
-    });
+    const result = await attemptSignIn(loginEmail.trim(), loginPassword);
 
     setLoginSubmitting(false);
 
-    if (error) {
-      setLoginError("البريد الإلكتروني أو كلمة المرور غير صحيحة.");
+    if (result !== "ok") {
+      if (result === "failed") {
+        setLoginError("البريد الإلكتروني أو كلمة المرور غير صحيحة.");
+      }
       return;
     }
 
@@ -169,14 +214,13 @@ export default function AdminDashboardPage() {
 
     setUnlockSubmitting(true);
     setUnlockError(null);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: sessionEmail,
-      password: unlockPassword,
-    });
+    const result = await attemptSignIn(sessionEmail, unlockPassword);
     setUnlockSubmitting(false);
 
-    if (error) {
-      setUnlockError("كلمة المرور غير صحيحة.");
+    if (result !== "ok") {
+      if (result === "failed") {
+        setUnlockError("كلمة المرور غير صحيحة.");
+      }
       return;
     }
 
@@ -278,15 +322,18 @@ export default function AdminDashboardPage() {
             />
           </label>
 
-          {loginError && (
-            <p className="text-xs font-bold text-rose-600 text-center">
-              {loginError}
+          {(isThrottled || loginError) && (
+            <p
+              role="alert"
+              className="text-xs font-bold text-rose-600 text-center"
+            >
+              {isThrottled ? formatLockMessage(lockRemainingMs) : loginError}
             </p>
           )}
 
           <button
             type="submit"
-            disabled={loginSubmitting}
+            disabled={loginSubmitting || isThrottled}
             className="w-full py-3.5 rounded-xl bg-navy-900 text-white border border-gold-500 hover:bg-navy-800 font-extrabold text-sm transition-colors disabled:opacity-60 cursor-pointer"
           >
             {loginSubmitting ? "جاري تسجيل الدخول..." : "دخول لوحة الإدارة"}
@@ -518,14 +565,18 @@ export default function AdminDashboardPage() {
                 />
               )}
 
-              {unlockError && (
-                <p className="text-xs font-bold text-rose-600">{unlockError}</p>
+              {(isThrottled || unlockError) && (
+                <p role="alert" className="text-xs font-bold text-rose-600">
+                  {isThrottled
+                    ? formatLockMessage(lockRemainingMs)
+                    : unlockError}
+                </p>
               )}
 
               <div className="space-y-2">
                 <button
                   type="submit"
-                  disabled={unlockSubmitting}
+                  disabled={unlockSubmitting || isThrottled}
                   className="w-full py-3 rounded-xl bg-navy-900 text-white border border-gold-500 font-bold text-sm hover:bg-navy-800 disabled:opacity-60 cursor-pointer"
                 >
                   {unlockSubmitting ? "جاري التحقق..." : "فتح لوحة التحكم"}

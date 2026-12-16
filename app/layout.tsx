@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Cairo, Montserrat } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
-import { SiteShell } from "@/components/layout/SiteShell";
 import "./globals.css";
 
 const cairo = Cairo({
@@ -39,7 +38,7 @@ export default function RootLayout({
       className={`${cairo.variable} ${montserrat.variable} scroll-smooth`}
     >
       <body className="min-h-screen flex flex-col bg-surface bg-pattern text-navy-900 font-sans antialiased selection:bg-gold-500/20 selection:text-navy-900">
-        <SiteShell>{children}</SiteShell>
+        {children}
         <Analytics />
       </body>
     </html>

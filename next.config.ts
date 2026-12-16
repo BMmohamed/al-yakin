@@ -71,7 +71,7 @@ const nextConfig: NextConfig = {
         headers: STATIC_MEDIA_CACHE_HEADERS,
       },
       {
-        source: "/admin(.*)",
+        source: "/laqta(.*)",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
     ];
